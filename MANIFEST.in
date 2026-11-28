@@ -1,2 +1,14 @@
+include README.md
+include LICENSE
+include pyproject.toml
+include setup.py
+include tox.ini
+include PL20_AUDIT.md
+
+recursive-include src/pyrfc *.py *.pyx *.pxd *.cpp py.typed *.pyi
+recursive-include stub *.h
+recursive-include tools *.py
+
 recursive-exclude tests *
-include src/pyrfc/csapnwrfc.pxd
+recursive-exclude .scratch *
+global-exclude __pycache__ *.py[cod] *.so *.pyd

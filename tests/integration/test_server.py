@@ -17,13 +17,13 @@ from pyrfc import (
 )
 
 sys.path.append(os.path.dirname(__file__))
-from data.func_desc_BAPISDORDER_GETDETAILEDLIST import (
+from tests.integration.data.func_desc_BAPISDORDER_GETDETAILEDLIST import (
     FUNC_DESC_BAPISDORDER_GETDETAILEDLIST,
 )
-from data.func_desc_BS01_SALESORDER_GETDETAIL import (
+from tests.integration.data.func_desc_BS01_SALESORDER_GETDETAIL import (
     FUNC_DESC_BS01_SALESORDER_GETDETAIL,
 )
-from data.func_desc_STFC_STRUCTURE import FUNC_DESC_STFC_STRUCTURE
+from tests.integration.data.func_desc_STFC_STRUCTURE import FUNC_DESC_STFC_STRUCTURE
 from function_description_utils import compare_function_description
 
 

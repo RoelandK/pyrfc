@@ -1,0 +1,49 @@
+name: sdk-build
+
+# The SAP NW RFC SDK is licence-gated and cannot be downloaded by a normal
+# GitHub Actions runner. Dispatch this workflow on a self-hosted runner that
+# already has the SDK, or on a hosted runner after mounting it there.
+on:
+  workflow_dispatch:
+    inputs:
+      runner:
+        description: Runner label with the SDK installed
+        required: true
+        default: self-hosted
+      sdk_home:
+        description: Absolute SAPNWRFC_HOME path on the runner
+        required: true
+      run_integration:
+        description: Run live ABAP tests after configuring tests/pyrfc.cfg
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ${{ inputs.runner }}
+    env:
+      SAPNWRFC_HOME: ${{ inputs.sdk_home }}
+      PYRFC_RUN_INTEGRATION: ${{ inputs.run_integration && '1' || '0' }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - name: Install build tools
+        run: python -m pip install --upgrade "build>=1.2" "pytest>=8" "pytest-cov>=5"
+      - name: Build wheel against installed SDK
+        run: python -m build --wheel --outdir dist
+      - name: Install and import wheel
+        run: |
+          python -m pip install --force-reinstall dist/*.whl
+          python -c "import pyrfc; print(pyrfc.__version__); print(pyrfc.get_nwrfclib_version())"
+      - name: Live integration tests
+        if: inputs.run_integration
+        run: python -m pytest tests/integration --cov=pyrfc --cov-report=term-missing
+      - uses: actions/upload-artifact@v4
+        with:
+          name: sdk-wheel
+          path: dist/*.whl

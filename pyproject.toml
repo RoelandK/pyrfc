@@ -1,92 +1,112 @@
 [build-system]
-requires = ["Cython >= 3.0.0", "setuptools >= 67", "wheel >= 0.40"]
+requires = ["Cython >= 3.1,<4", "setuptools >= 77", "wheel >= 0.45"]
 build-backend = "setuptools.build_meta"
 
 [project]
 name = "pyrfc"
-version = "3.4"
+version = "3.4.0"
 readme = "README.md"
-license = { file = "LICENSES/Apache-2.0.txt" }
+license = "Apache-2.0"
+license-files = ["LICENSES/Apache-2.0.txt"]
 description = "Python bindings for SAP NetWeaver RFC SDK"
-authors = [ { name = "SAP SE"}, { email = "srdjan.boskovic@sap.com" } ]
-maintainers = [ { name = "Srdjan Boskovic", email = "srdjan.boskovic@sap.com" } ]
-requires-python = ">=3.8"
+authors = [{ name = "SAP SE" }]
+maintainers = [{ name = "PyRFC maintainers" }]
+requires-python = ">=3.10"
 keywords = ["pyrfc", "sap", "nwrfc", "sapnwrfc", "abap"]
 classifiers = [
-    "Topic :: Software Development :: Build Tools",
-    "Topic :: Software Development :: Libraries :: Python Modules",
-    "Development Status :: 5 - Production/Stable",
+    "Development Status :: 4 - Beta",
     "Intended Audience :: Developers",
-    "Natural Language :: English",
-    "License :: OSI Approved :: Apache Software License",
     "Operating System :: OS Independent",
     "Programming Language :: Cython",
     "Programming Language :: Python",
-    "Programming Language :: Python :: 3.8",
-    "Programming Language :: Python :: 3.9",
+    "Programming Language :: Python :: 3 :: Only",
     "Programming Language :: Python :: 3.10",
     "Programming Language :: Python :: 3.11",
     "Programming Language :: Python :: 3.12",
-    "Programming Language :: Python :: 3 :: Only"
+    "Programming Language :: Python :: 3.13",
+    "Programming Language :: Python :: 3.14",
+    "Topic :: Software Development :: Libraries :: Python Modules",
 ]
 dependencies = []
 
 [project.urls]
-bug-tracker = "https://github.com/wntrblm/nox/issues"
-documentation = "http://sap.github.io/PyRFC"
-homepage = "https://github.com/SAP/PyRFC"
-repository = "https://github.com/SAP/PyRFC.git"
+Homepage = "https://github.com/SAP-archive/PyRFC"
+Repository = "https://github.com/SAP-archive/PyRFC"
+Issues = "https://github.com/SAP-archive/PyRFC/issues"
+Documentation = "https://pyrfc.readthedocs.io/"
+
+[project.optional-dependencies]
+test = ["pytest >= 8", "pytest-cov >= 5", "Cython >= 3.1,<4", "setuptools >= 77"]
+lint = ["ruff >= 0.11", "cython-lint >= 0.16", "build >= 1.2"]
+docs = ["sphinx >= 7"]
 
 [tool.cython-lint]
-max-line-length = 172
+max-line-length = 180
 
 [tool.setuptools]
-package-dir = {"" = "src"}
+package-dir = { "" = "src" }
 include-package-data = false
-license-files=["LICENSES/*.txt"]
 
 [tool.setuptools.packages.find]
 where = ["src"]
 include = ["pyrfc"]
 
+[tool.setuptools.package-data]
+pyrfc = ["py.typed", "*.pyi"]
+
 [tool.pytest.ini_options]
-minversion = "7.4"
-testpaths =["tests"]
+minversion = "8.0"
+testpaths = ["tests/unit"]
+addopts = "-ra --strict-markers"
+markers = [
+    "sdk: requires the SAP NetWeaver RFC SDK native library",
+    "integration: requires a reachable ABAP/SAP system",
+]
+
+[tool.coverage.run]
+branch = true
+source = ["pyrfc"]
+
+[tool.coverage.report]
+show_missing = true
+skip_covered = true
 
 [tool.ruff]
-preview = true
+preview = false
 respect-gitignore = true
 line-length = 88
-target-version = "py38"
+target-version = "py310"
 
 [tool.ruff.lint]
 select = [
-  "C90",    # McCabe cyclomatic complexity
-  "E",      # pycodestyle
-  "F",      # Pyflakes
-  "ICN",    # flake8-import-conventions
-  "INT",    # flake8-gettext
-  "PLC",    # Pylint conventions
-  "PLE",    # Pylint errors
-  "PLR09",  # Pylint refactoring: max-args, max-branches, max returns, max-statements
-  "PYI",    # flake8-pyi
-  "RSE",    # flake8-raise
-  "RUF",    # Ruff-specific rules
-  "T10",    # flake8-debugger
-  "TCH",    # flake8-type-checking
-  "TID",    # flake8-tidy-imports
-  "W",      # pycodestyle
-  "YTT",    # flake8-2020
+    "C90",
+    "E",
+    "F",
+    "ICN",
+    "INT",
+    "PLC",
+    "PLE",
+    "PLR09",
+    "PYI",
+    "RSE",
+    "RUF",
+    "T10",
+    "TCH",
+    "TID",
+    "W",
+    "YTT",
 ]
 
 [tool.ruff.lint.mccabe]
 max-complexity = 12
 
 [tool.ruff.lint.per-file-ignores]
-"src/pyrfc/__init__.py" = ["F401"]
+"src/pyrfc/__init__.py" = ["F401", "RUF067"]
+"src/pyrfc/*.pyi" = ["PYI034"]
+"tools/pl20_symbol_audit.py" = ["C901", "PLR0912", "PLR0914", "PLR0915", "E501"]
+"tests/*" = ["PLR2004"]
 
 [tool.ruff.format]
-# same as Black
 quote-style = "double"
 indent-style = "space"
 skip-magic-trailing-comma = false

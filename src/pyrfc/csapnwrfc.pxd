@@ -70,6 +70,8 @@ cdef extern from "sapnwrfc.h":
         RFCTYPE_TSECOND         # time/second, 4-byte integer
         RFCTYPE_TMINUTE         # time/minute, 2-byte integer
         RFCTYPE_CDAY            # calendar day, 2-byte integer
+        RFCTYPE_BOX
+        RFCTYPE_GENERIC_BOX
 
     ctypedef enum RFC_RC:
         RFC_OK
@@ -116,6 +118,9 @@ cdef extern from "sapnwrfc.h":
         EXTERNAL_RUNTIME_FAILURE
         EXTERNAL_APPLICATION_FAILURE
         EXTERNAL_AUTHORIZATION_FAILURE
+        EXTERNAL_AUTHENTICATION_FAILURE
+        CRYPTOLIB_FAILURE
+        LOCKING_FAILURE
 
     ctypedef enum RFC_DIRECTION:
         RFC_IMPORT = 0x01
@@ -142,7 +147,7 @@ cdef extern from "sapnwrfc.h":
         SAP_UC *sncName         # SNC name of the calling ABAP system, if SNC is enabled. Use this only for display or logging purposes. More...
         SAP_UC *ssoTicket       # Logon ticket of the ABAP user, if SSO2 or assertion tickets are enabled. More...
         SAP_RAW *sncAclKey      # Canonical representation of the SNC name of the calling ABAP system, if SNC is enabled. Use this for comparisons and access checks.
-        unsigned sncAclKeyLength # Length of the above SNC AclKey.
+        unsigned sncAclKeyLength  # Length of the above SNC AclKey.
 
     ctypedef void *RFC_FUNCTION_DESC_HANDLE
     ctypedef void *RFC_FUNCTION_HANDLE
@@ -157,20 +162,20 @@ cdef extern from "sapnwrfc.h":
     ctypedef void *RFC_THROUGHPUT_HANDLE
     ctypedef void *RFC_SERVER_HANDLE
     ctypedef RFC_RC (*RFC_SERVER_FUNCTION)    (RFC_CONNECTION_HANDLE, RFC_FUNCTION_HANDLE, RFC_ERROR_INFO *) except * with gil
-    ctypedef RFC_RC (*RFC_FUNC_DESC_CALLBACK) (SAP_UC *, RFC_ATTRIBUTES, RFC_FUNCTION_DESC_HANDLE *) except * with gil
+    ctypedef RFC_RC (*RFC_FUNC_DESC_CALLBACK) (const SAP_UC *, RFC_ATTRIBUTES, RFC_FUNCTION_DESC_HANDLE *) except * with gil
     # authorization handler
     ctypedef RFC_RC (*RFC_ON_AUTHORIZATION_CHECK) (RFC_CONNECTION_HANDLE, RFC_SECURITY_ATTRIBUTES *, RFC_ERROR_INFO *) except * with gil
     # bgrfc handlers
-    ctypedef RFC_RC (*RFC_ON_CHECK_UNIT)     (RFC_CONNECTION_HANDLE, RFC_UNIT_IDENTIFIER *) except * with gil
-    ctypedef RFC_RC (*RFC_ON_COMMIT_UNIT)    (RFC_CONNECTION_HANDLE, RFC_UNIT_IDENTIFIER *) except * with gil
-    ctypedef RFC_RC (*RFC_ON_ROLLBACK_UNIT)  (RFC_CONNECTION_HANDLE, RFC_UNIT_IDENTIFIER *) except * with gil
-    ctypedef RFC_RC (*RFC_ON_CONFIRM_UNIT)   (RFC_CONNECTION_HANDLE, RFC_UNIT_IDENTIFIER *) except * with gil
-    ctypedef RFC_RC (*RFC_ON_GET_UNIT_STATE) (RFC_CONNECTION_HANDLE, RFC_UNIT_IDENTIFIER*, RFC_UNIT_STATE*) except * with gil
+    ctypedef RFC_RC (*RFC_ON_CHECK_UNIT)     (RFC_CONNECTION_HANDLE, const RFC_UNIT_IDENTIFIER *) except * with gil
+    ctypedef RFC_RC (*RFC_ON_COMMIT_UNIT)    (RFC_CONNECTION_HANDLE, const RFC_UNIT_IDENTIFIER *) except * with gil
+    ctypedef RFC_RC (*RFC_ON_ROLLBACK_UNIT)  (RFC_CONNECTION_HANDLE, const RFC_UNIT_IDENTIFIER *) except * with gil
+    ctypedef RFC_RC (*RFC_ON_CONFIRM_UNIT)   (RFC_CONNECTION_HANDLE, const RFC_UNIT_IDENTIFIER *) except * with gil
+    ctypedef RFC_RC (*RFC_ON_GET_UNIT_STATE) (RFC_CONNECTION_HANDLE, const RFC_UNIT_IDENTIFIER*, RFC_UNIT_STATE*) except * with gil
     # transaction handlers
-    ctypedef RFC_RC (*RFC_ON_CHECK_TRANSACTION) (RFC_CONNECTION_HANDLE, SAP_UC *) except * with gil
-    ctypedef RFC_RC (*RFC_ON_COMMIT_TRANSACTION) (RFC_CONNECTION_HANDLE, SAP_UC *) except * with gil
-    ctypedef RFC_RC (*RFC_ON_ROLLBACK_TRANSACTION) (RFC_CONNECTION_HANDLE, SAP_UC *) except * with gil
-    ctypedef RFC_RC (*RFC_ON_CONFIRM_TRANSACTION) (RFC_CONNECTION_HANDLE, SAP_UC *) except * with gil
+    ctypedef RFC_RC (*RFC_ON_CHECK_TRANSACTION) (RFC_CONNECTION_HANDLE, const SAP_UC *) except * with gil
+    ctypedef RFC_RC (*RFC_ON_COMMIT_TRANSACTION) (RFC_CONNECTION_HANDLE, const SAP_UC *) except * with gil
+    ctypedef RFC_RC (*RFC_ON_ROLLBACK_TRANSACTION) (RFC_CONNECTION_HANDLE, const SAP_UC *) except * with gil
+    ctypedef RFC_RC (*RFC_ON_CONFIRM_TRANSACTION) (RFC_CONNECTION_HANDLE, const SAP_UC *) except * with gil
 
     ctypedef struct RFC_CONNECTION_PARAMETER:
         SAP_UC *name
@@ -191,8 +196,8 @@ cdef extern from "sapnwrfc.h":
 
     ctypedef struct RFC_PARAMETER_DESC:
         RFC_ABAP_NAME   name
-        RFC_DIRECTION   direction
         RFCTYPE         type
+        RFC_DIRECTION   direction
         unsigned        nucLength
         unsigned        ucLength
         unsigned        decimals
@@ -282,7 +287,6 @@ cdef extern from "sapnwrfc.h":
         RFC_DATE sendingDate
         RFC_TIME sendingTime
 
-
     ctypedef enum RFC_UNIT_STATE:
         RFC_UNIT_NOT_FOUND
         RFC_UNIT_IN_PROCESS
@@ -307,6 +311,8 @@ cdef extern from "sapnwrfc.h":
         # Contains a unique zero-terminated session ID, identifying the ABAP or external user session.
         # Can be used in stateful servers to store session context in a hashmap.
         SAP_UC sessionID[33]
+        unsigned queueNamesCount
+        SAP_UC **queueNames
 
     RFC_RC RfcIsConnectionHandleValid(RFC_CONNECTION_HANDLE rfcHandle, RFC_INT *isValid, RFC_ERROR_INFO *errorInfo) nogil
     RFC_CONNECTION_HANDLE RfcOpenConnection(RFC_CONNECTION_PARAMETER *connectionParams, unsigned paramCount, RFC_ERROR_INFO *errorInfo) nogil
@@ -364,7 +370,7 @@ cdef extern from "sapnwrfc.h":
     RFC_RC RfcSetTime(DATA_CONTAINER_HANDLE dataHandle, SAP_UC *name, RFC_TIME time, RFC_ERROR_INFO *errorInfo)
     RFC_RC RfcGetStructure(DATA_CONTAINER_HANDLE dataHandle, SAP_UC *name, RFC_STRUCTURE_HANDLE *structHandle, RFC_ERROR_INFO *errorInfo)
 
-    RFC_CONNECTION_HANDLE RfcCreateServer(RFC_CONNECTION_PARAMETER *connectionParams, unsigned paramCount, RFC_ERROR_INFO *errorInfo) nogil
+    RFC_SERVER_HANDLE RfcCreateServer(RFC_CONNECTION_PARAMETER *connectionParams, unsigned paramCount, RFC_ERROR_INFO *errorInfo) nogil
     RFC_RC RfcLaunchServer(RFC_SERVER_HANDLE serverHandle, RFC_ERROR_INFO *errorInfo)
     RFC_RC RfcInstallGenericServerFunction(RFC_SERVER_FUNCTION serverFunction, RFC_FUNC_DESC_CALLBACK funcDescProvider, RFC_ERROR_INFO *errorInfo)
     RFC_RC RfcShutdownServer(RFC_SERVER_HANDLE serverHandle, unsigned timeout, RFC_ERROR_INFO *errorInfo) nogil

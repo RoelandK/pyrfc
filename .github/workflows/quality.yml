@@ -1,0 +1,76 @@
+name: quality
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  unit:
+    name: unit / py${{ matrix.python }}
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        python: ["3.10", "3.11", "3.12", "3.13", "3.14"]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python }}
+      - name: Install test and lint tools
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install "pytest>=8" "pytest-cov>=5" "Cython>=3.1,<4" "setuptools>=77" "ruff>=0.11" "cython-lint>=0.16" "build>=1.2"
+      - name: Lint
+        run: |
+          ruff check src tests/unit tools setup.py
+          ruff format --check src tests/unit tools setup.py
+          cython-lint src/pyrfc --max-line-length=180
+      - name: Cython translation and PL20 stub-header compile
+        run: |
+          mkdir -p "$RUNNER_TEMP/cython"
+          cython -3 --cplus -I src/pyrfc \
+            -o "$RUNNER_TEMP/cython/_cyrfc.cpp" src/pyrfc/_cyrfc.pyx
+          g++ -std=c++17 -fsyntax-only \
+            -I "$(python -c 'import sysconfig; print(sysconfig.get_paths()[\"include\"])')" \
+            -I stub -I src/pyrfc "$RUNNER_TEMP/cython/_cyrfc.cpp"
+      - name: Unit tests (no SAP SDK)
+        env:
+          PYTHONPATH: src
+        run: python -m pytest tests/unit --cov=pyrfc --cov-report=term-missing
+      - name: Build sdist (no SAP SDK)
+        run: python -m build --sdist --outdir dist
+      - uses: actions/upload-artifact@v4
+        with:
+          name: sdist-py${{ matrix.python }}
+          path: dist/*.tar.gz
+
+  pl20-audit:
+    name: PL20 public-API audit
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - name: Download public PL20 Doxygen bundle
+        run: |
+          curl --fail --location --retry 3 \
+            https://support.sap.com/content/dam/support/en_us/library/ssp/products/connectors/nwrfcsdk/sap_nwrfcsdk_750_20_documentation.zip \
+            --output "$RUNNER_TEMP/pl20.zip"
+          unzip -q "$RUNNER_TEMP/pl20.zip" -d "$RUNNER_TEMP/pl20"
+      - name: Audit declarations
+        run: |
+          python tools/pl20_symbol_audit.py \
+            --doc-html "$RUNNER_TEMP/pl20/html" \
+            --format md > "$RUNNER_TEMP/PL20_AUDIT.md"
+          cat "$RUNNER_TEMP/PL20_AUDIT.md"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: pl20-api-audit
+          path: ${{ runner.temp }}/PL20_AUDIT.md
