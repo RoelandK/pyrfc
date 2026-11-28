@@ -36,7 +36,7 @@ jobs:
           cython -3 --cplus -I src/pyrfc \
             -o "$RUNNER_TEMP/cython/_cyrfc.cpp" src/pyrfc/_cyrfc.pyx
           g++ -std=c++17 -fsyntax-only \
-            -I "$(python -c 'import sysconfig; print(sysconfig.get_paths()[\"include\"])')" \
+            -I "$(python -c 'import sysconfig; print(sysconfig.get_paths()["include"])')" \
             -I stub -I src/pyrfc "$RUNNER_TEMP/cython/_cyrfc.cpp"
       - name: Unit tests (no SAP SDK)
         env:
