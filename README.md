@@ -1,6 +1,24 @@
-## Deprecation Notice
+## Modernized fork
 
-This public repository is no longer maintained. Please see [this issue](https://github.com/SAP/PyRFC/issues/372) for details.
+This fork updates the archived SAP PyRFC binding for:
+
+- Python **3.10–3.14** and Cython **3.1+**;
+- **SAP NetWeaver RFC SDK 7.50 Patch Level 20**;
+- modern PEP 517/621 packaging and a no-SDK unit-test suite.
+
+The **44 no-SDK unit tests pass**, the PL20 public API/struct audit reports
+**zero ABI-breaking differences**, and the generated C++ compiles in
+syntax-only mode against PL20 stub headers. Live SDK/ABAP integration tests
+still require a licensed SDK installation and a reachable SAP system; they have
+not been represented as passing here.
+
+See [`REPORT.md`](REPORT.md) and [`PL20_AUDIT.md`](PL20_AUDIT.md) for the exact
+verification scope.
+
+## Upstream deprecation notice
+
+SAP's original public repository is no longer maintained. See
+[this issue](https://github.com/SAP/PyRFC/issues/372) for details.
 
 ![](https://img.shields.io/badge/STATUS-NOT%20CURRENTLY%20MAINTAINED-red.svg?longCache=true&style=flat)
 
@@ -125,7 +143,7 @@ PYRFC_BUILD_CYTHON=yes python -m build --wheel --sdist --outdir dist
 pip install --upgrade --no-index --find-links=dist pyrfc
 ```
 
-Run ``python`` and type ``from pyrfc import *``. If this finishes silently, without oputput, the installation was successful.
+Run `python` and type `from pyrfc import *`. If this finishes silently, without oputput, the installation was successful.
 
 Using virtual environments you can isolate Python/PyRFC projects, working without administrator privileges.
 
