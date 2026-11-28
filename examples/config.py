@@ -2,31 +2,22 @@
 #
 # SPDX-License-Identifier: Apache-2.0
 
-from configparser import ConfigParser
-from os import path
+import os
 
-cp = ConfigParser()
-cp.read(
-    path.join(
-        path.dirname(path.abspath(__file__)),
-        "pyrfc.cfg",
-    )
-)
-
-sections = cp.sections()
-print(sections)
-# ['p7019s16', 'coevi51', 'coe_he_66', 'gateway', 'connection_e1q']
-coevi51_params = dict(cp.items("coevi51"))
-print(coevi51_params)
+coevi51_params = {
+    "ashost": os.environ.get("SAP_ASHOST", "sap.example.com"),
+    "sysnr": os.environ.get("SAP_SYSNR", "00"),
+    "client": os.environ.get("SAP_CLIENT", "001"),
+    "user": os.environ.get("SAP_USER", "RFCUSER"),
+    "passwd": os.environ.get("SAP_PASSWD", ""),
+    "lang": os.environ.get("SAP_LANG", "EN"),
+}
 
 
-def get_error(
-    ex,
-):
+def get_error(ex):
     error = {}
     ex_type_full = str(type(ex))
     print(ex_type_full)
-    # error["type"] = ex_type_full[ex_type_full.rfind(".") + 1 : ex_type_full.rfind("'")] # noqa: E501
     error["code"] = ex.code if "code" in ex else "<None>"
     error["key"] = ex.key if "key" in ex else "<None>"
     error["message"] = ex.message.split("\n")

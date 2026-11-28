@@ -277,10 +277,16 @@ $env:PYTHONPATH = "src"
 python -m pytest tests/unit
 ```
 
-Run live tests after installing the SDK and configuring `tests/pyrfc.cfg`:
+Run live tests after installing the SDK and setting the `SAP_*` environment
+variables:
 
 ```powershell
 $env:SAPNWRFC_HOME = "C:\path\to\nwrfcsdk"
+$env:SAP_ASHOST = "sap.example.com"
+$env:SAP_SYSNR = "00"
+$env:SAP_CLIENT = "001"
+$env:SAP_USER = "RFCUSER"
+$env:SAP_PASSWD = "..."
 $env:PYRFC_RUN_INTEGRATION = "1"
 python -m pytest tests/integration
 ```

@@ -1,0 +1,15 @@
+PyRFC
+Copyright SAP SE and contributors
+
+This repository is a modified fork of SAP-archive/PyRFC:
+https://github.com/SAP-archive/PyRFC
+
+The original project is licensed under the Apache License, Version 2.0.
+The license text is included in LICENSES/Apache-2.0.txt.
+
+Modifications in this fork are provided by RoelandK.
+
+SAP NetWeaver RFC SDK is separate proprietary software licensed by SAP.
+No SAP SDK binaries, import libraries, official header files, documentation
+archives, or SAP GUI screenshots are distributed in this repository or in the
+PyRFC wheel.

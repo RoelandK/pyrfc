@@ -30,6 +30,16 @@ jobs:
           ruff check src tests/unit tools setup.py
           ruff format --check src tests/unit tools setup.py
           cython-lint src/pyrfc --max-line-length=180
+      - name: Prepare PL20 stub headers
+        run: |
+          curl --fail --location --retry 3 \
+            https://support.sap.com/content/dam/support/en_us/library/ssp/products/connectors/nwrfcsdk/sap_nwrfcsdk_750_20_documentation.zip \
+            --output "$RUNNER_TEMP/pl20.zip"
+          unzip -q "$RUNNER_TEMP/pl20.zip" -d "$RUNNER_TEMP/pl20"
+          python tools/pl20_symbol_audit.py \
+            --doc-html "$RUNNER_TEMP/pl20/html" \
+            --emit-stub "$RUNNER_TEMP/stub" \
+            --format json > /dev/null
       - name: Cython translation and PL20 stub-header compile
         run: |
           mkdir -p "$RUNNER_TEMP/cython"
@@ -37,7 +47,7 @@ jobs:
             -o "$RUNNER_TEMP/cython/_cyrfc.cpp" src/pyrfc/_cyrfc.pyx
           g++ -std=c++17 -fsyntax-only \
             -I "$(python -c 'import sysconfig; print(sysconfig.get_paths()["include"])')" \
-            -I stub -I src/pyrfc "$RUNNER_TEMP/cython/_cyrfc.cpp"
+            -I "$RUNNER_TEMP/stub" -I src/pyrfc "$RUNNER_TEMP/cython/_cyrfc.cpp"
       - name: Unit tests (no SAP SDK)
         env:
           PYTHONPATH: src
