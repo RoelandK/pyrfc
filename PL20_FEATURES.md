@@ -17,6 +17,11 @@ Branch: `feature/pl20-api`
 Examples:
 
 - `examples/pl20_bulk_tables.py`
+- `examples/pl20_bulk_paging.py`
+- `examples/pl20_bulk_server.py`
+- `examples/pl20_bgrfc_units.py`
+- `examples/pl20_server_transport.py`
+- `examples/README.md`
 - `doc/pl20.rst`
 
 ### Server context
