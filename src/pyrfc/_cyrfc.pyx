@@ -9,15 +9,22 @@ from libc.stdlib cimport free, malloc
 
 from socket import gethostname
 from collections.abc import Iterable
-from datetime import date, datetime, time
+from datetime import datetime
 from decimal import Decimal
 from enum import Enum, auto
 from locale import localeconv
 from os.path import isfile, join
-from sys import exc_info, platform, version_info
+from sys import exc_info, platform
 from threading import Thread, Timer
 
 from pyrfc.csapnwrfc cimport *
+from pyrfc._config import normalize_client_config, normalize_server_config
+from pyrfc._convert import (
+    format_abap_date,
+    format_abap_time,
+    parse_abap_date,
+    parse_abap_time,
+)
 from pyrfc._exception import *
 from pyrfc._utils import enum_names, enum_values
 
@@ -79,6 +86,8 @@ class RfcFieldType(Enum):
     RFCTYPE_TSECOND = RFCTYPE.RFCTYPE_TSECOND
     RFCTYPE_TMINUTE = RFCTYPE.RFCTYPE_TMINUTE
     RFCTYPE_CDAY = RFCTYPE.RFCTYPE_CDAY
+    RFCTYPE_BOX = RFCTYPE.RFCTYPE_BOX
+    RFCTYPE_GENERIC_BOX = RFCTYPE.RFCTYPE_GENERIC_BOX
 
 
 # bgRFC unit state
@@ -609,17 +618,7 @@ cdef class Connection:
 
     def __init__(self, config=None, **params):
         # check and set connection configuration
-        config = config or {}
-        for k in config:
-            if k not in['dtime', 'return_import_params', 'rstrip', 'check_date', 'check_time', 'timeout']:
-                raise RFCError(f"Connection configuration option '{k}' is not supported")
-        self.__config = {}
-        self.__config['rstrip'] = config.get('rstrip', True)
-        self.__config['return_import_params'] = config.get('return_import_params', False)
-        self.__config['dtime'] = config.get('dtime', False)
-        self.__config['check_date'] = config.get('check_date', True)
-        self.__config['check_time'] = config.get('check_time', True)
-        self.__config['timeout'] = config.get('timeout', None)
+        self.__config = normalize_client_config(config)
 
         # set internal configuration
         self.bconfig = 0
@@ -1168,7 +1167,7 @@ cdef class Connection:
         else:
             queueNameCount = int(len(queue_names))
             queueNames = <SAP_UC**> mallocU(queueNameCount * sizeof(SAP_UC*))
-            for i, queue_name in enumerate(queue_names):
+            for i, _queue_name in enumerate(queue_names):
                 queueNames[i] = fillString(queue_name)
         # attributes
         # set default values
@@ -1236,7 +1235,7 @@ cdef class Connection:
 
         # queue (deallocate)
         if len(queue_names) > 0:
-            for i, queue_name in enumerate(queue_names):
+            for i, _queue_name in enumerate(queue_names):
                 free(queueNames[i])
             free(queueNames)
         # uid (deallocate)
@@ -1521,13 +1520,12 @@ server_functions = {}
 # "server_log": Server logging flag, default False
 server_context = {}
 
+
 def _server_log(origin, log_message, *args):
     if server_context.get("server_log", False):
-        if version_info > (3, 12):
-            from datetime import UTC
-            print (f"[{datetime.now(UTC).replace(tzinfo=None)} UTC] {origin} '{log_message}'", *args)
-        else:
-            print (f"[{datetime.utcnow()} UTC] {origin} '{log_message}'", *args)
+        from datetime import timezone
+        utc_now = datetime.now(timezone.utc).replace(tzinfo=None)
+        print(f"[{utc_now} UTC] {origin} '{log_message}'", *args)
 
 
 cdef RFC_RC metadataLookup(
@@ -1827,26 +1825,18 @@ cdef class Server:
 
     def __cinit__(self, server_params, client_params, config=None):
         # check and set server configuration
-        config = config or {}
-        for k in config:
-            if k not in [
-                    'rstrip',
-                    'dtime', 'check_date', 'check_time',
-                    'debug','server_log',
-                    'authorization_check', 'authentication_check',
-                    'port'
-            ]:
-                raise RFCError(f"Connection configuration option '{k}' is not supported")
-        self.__config = {}
-        self.__config['rstrip'] = config.get('rstrip', True)
-        self.__config['dtime'] = config.get('dtime', False)
-        self.__config['check_date'] = config.get('check_date', True)
-        self.__config['check_time'] = config.get('check_time', True)
-        self.__config['debug'] = self.debug = config.get('debug', False)
-        server_context["server_log"] = config.get("server_log", False)
-        server_context["authentication_check"] = config.get("authentication_check", None)
-        server_context["authorization_check"] = config.get("authorization_check", None)
-        server_context["port"] = config.get("port", 8080)
+        config = normalize_server_config(config)
+        self.__config = {
+            'rstrip': config['rstrip'],
+            'dtime': config['dtime'],
+            'check_date': config['check_date'],
+            'check_time': config['check_time'],
+        }
+        self.debug = config['debug']
+        server_context["server_log"] = config["server_log"]
+        server_context["authentication_check"] = config["authentication_check"]
+        server_context["authorization_check"] = config["authorization_check"]
+        server_context["port"] = config["port"]
 
         self.__config["server_context"] = server_context
 
@@ -2102,7 +2092,7 @@ cdef class Server:
                         )
         free(ucSysId)
         _server_log(f"Server {self.server_handle}", f"bgRFC handlers installed: {self.bgrfc_handlers_count}")
-        for k, v in self.__bgRfcHandler.items():
+        for k, _v in self.__bgRfcHandler.items():
             _server_log(f"bgRFC handler {k}", f"{self.__bgRfcHandler[k]}")
         if rc != RFC_OK or errorInfo.code != RFC_OK:
             raise wrapError(&errorInfo)
@@ -2121,7 +2111,7 @@ cdef class Server:
                         )
         free(ucSysId)
         _server_log(f"Server {self.server_handle}", f"Transaction handlers installed: {self.transaction_handlers_count}")
-        for k, v in self.__transactionHandler.items():
+        for k, _v in self.__transactionHandler.items():
             _server_log(f"Transaction handler {k}", f"{self.__transactionHandler[k]}")
         if rc != RFC_OK or errorInfo.code != RFC_OK:
             raise wrapError(&errorInfo)
@@ -2735,50 +2725,22 @@ cdef fillVariable(RFCTYPE typ, RFC_FUNCTION_HANDLE container, SAP_UC* cName, val
             free(cValue)
         elif typ == RFCTYPE_DATE:
             if value:
-                cValue = NULL
                 try:
-                    if type(value) is date:
-                        cValue = fillString(f'{value.year:04}{value.month:02}{value.day:02}')
-                    elif type(value) is str:
-                        if config & _MASK_CHECK_DATE:
-                            if len(value) != 8:
-                                raise Exception
-                            if len(value.strip()) > 0:
-                                date(int(value[:4]), int(value[4:6]), int(value[6:8]))
-                        cValue = fillString(value)
-                    else:
-                        raise Exception
-                except Exception as ex:
-                    if cValue != NULL:
-                        free(cValue)
+                    cValue = fillString(format_abap_date(value, check=bool(config & _MASK_CHECK_DATE)))
+                except Exception:
                     raise TypeError('date value required, received', value, 'of type', type(value))
-                if cValue != NULL:
-                    rc = RfcSetDate(container, cName, cValue, &errorInfo)
-                    free(cValue)
+                rc = RfcSetDate(container, cName, cValue, &errorInfo)
+                free(cValue)
             else:
                 rc = RFC_OK
         elif typ == RFCTYPE_TIME:
             if value:
-                cValue = NULL
                 try:
-                    if type(value) is time:
-                        cValue = fillString(f'{value.hour:02}{value.minute:02}{value.second:02}')
-                    elif type(value) is str:
-                        if config & _MASK_CHECK_TIME:
-                            if len(value) != 6:
-                                raise Exception
-                            if len(value.rstrip()) > 0:
-                                time(int(value[:2]), int(value[2:4]), int(value[4:6]))
-                        cValue = fillString(value)
-                    else:
-                        raise Exception
-                except Exception as ex:
-                    if cValue != NULL:
-                        free(cValue)
+                    cValue = fillString(format_abap_time(value, check=bool(config & _MASK_CHECK_TIME)))
+                except Exception:
                     raise TypeError('time value required, received', value, 'of type', type(value))
-                if cValue != NULL:
-                    rc = RfcSetTime(container, cName, cValue, &errorInfo)
-                    free(cValue)
+                rc = RfcSetTime(container, cName, cValue, &errorInfo)
+                free(cValue)
             else:
                 rc = RFC_OK
         else:
@@ -3055,9 +3017,9 @@ cdef wrapSecurityAttributes(RFC_SECURITY_ATTRIBUTES *secAttributes):
         'progName': wrapString(secAttributes.progName, 128).rstrip('\0'),
         'sncAclKeyLength': secAttributes.sncAclKeyLength
     }
-    if secAttributes.sncAclKeyLength >  0:
-        security_attributes['sncName'] = wrapString(secAttributes.sncName).rstrip('\0'),
-        security_attributes['ssoTicket']= wrapString(secAttributes.ssoTicket).rstrip('\0'),
+    if secAttributes.sncAclKeyLength > 0:
+        security_attributes['sncName'] = wrapString(secAttributes.sncName).rstrip('\0')
+        security_attributes['ssoTicket'] = wrapString(secAttributes.ssoTicket).rstrip('\0')
         security_attributes['sncAclKey'] = bytes(secAttributes.sncAclKey)[:secAttributes.sncAclKeyLength]
     return security_attributes
 
@@ -3280,34 +3242,17 @@ cdef wrapVariable(
         rc = RfcGetDate(container, cName, dateValue, &errorInfo)
         if rc != RFC_OK:
             raise wrapError(&errorInfo)
-        # Some ABAP applications may return empty dates as spaces
-        # No strip done here because the consumer might consider the date
-        # field changed, from space(8) to empty string
+        # Some ABAP applications may return empty dates as spaces. No strip is
+        # done here because the consumer might consider the field changed.
         value = wrapString(dateValue, 8, False)
-        # return date or None
-        if config & _MASK_DTIME:
-            if (value == '00000000') or not value:
-                return None
-            return datetime.strptime(value, '%Y%m%d').date()
-        # return date string or ''
-        if (value == '00000000') or not value:
-            return ''
-        return value
+        return parse_abap_date(value, dtime=bool(config & _MASK_DTIME))
     elif typ == RFCTYPE_TIME:
         rc = RfcGetTime(container, cName, timeValue, &errorInfo)
         if rc != RFC_OK:
             raise wrapError(&errorInfo)
-        # Same as dates (see above)
+        # Same as dates (see above).
         value = wrapString(timeValue, 6, False)
-        # return time or None
-        if config & _MASK_DTIME:
-            if not value:
-                return None
-            return datetime.strptime(value, '%H%M%S').time()
-        # return time string or ''
-        if not value:
-            return ''
-        return value
+        return parse_abap_time(value, dtime=bool(config & _MASK_DTIME))
     else:
         raise RFCError('Unknown RFC type %d when wrapping %s' % (typ, wrapString(cName)))
 
@@ -3319,9 +3264,12 @@ cdef wrapError(RFC_ERROR_INFO* errorInfo):
             COMMUNICATION_FAILURE: CommunicationError,
             EXTERNAL_RUNTIME_FAILURE: ExternalRuntimeError,
             EXTERNAL_APPLICATION_FAILURE: ExternalApplicationError,
-            EXTERNAL_AUTHORIZATION_FAILURE: ExternalAuthorizationError
+            EXTERNAL_AUTHORIZATION_FAILURE: ExternalAuthorizationError,
+            EXTERNAL_AUTHENTICATION_FAILURE: ExternalRuntimeError,
+            CRYPTOLIB_FAILURE: ExternalRuntimeError,
+            LOCKING_FAILURE: ExternalRuntimeError
         }
-    error = group2error[errorInfo.group]
+    error = group2error.get(errorInfo.group, RFCLibError)
     return error(
             wrapString(errorInfo.message), errorInfo.code, wrapString(errorInfo.key),
             wrapString(errorInfo.abapMsgClass), wrapString(errorInfo.abapMsgType), wrapString(errorInfo.abapMsgNumber),

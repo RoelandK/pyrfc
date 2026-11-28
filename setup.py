@@ -2,42 +2,75 @@
 #
 # SPDX-License-Identifier: Apache-2.0
 
-import inspect
+"""Setuptools extension configuration for the SAP NW RFC SDK binding.
+
+Metadata/sdist operations deliberately work without the proprietary SDK. Only
+``build_ext`` requires ``SAPNWRFC_HOME`` and fails with an actionable message.
+"""
+
 import os
 import sys
+from pathlib import Path
 
 from setuptools import Extension, setup
+from setuptools.command.build_ext import build_ext
 
+ROOT = Path(__file__).resolve().parent
 PACKAGE_NAME = "pyrfc"
 MODULE_NAME = "_cyrfc"
+PYX = ROOT / "src" / PACKAGE_NAME / f"{MODULE_NAME}.pyx"
+CPP = PYX.with_suffix(".cpp")
 
-build_cython = sys.platform.startswith("linux") or bool(
-    os.environ.get("PYRFC_BUILD_CYTHON")
-)
-
-# build from source on Linux
-CMDCLASS = {}
+build_cython = os.environ.get("PYRFC_BUILD_CYTHON", "yes").lower() not in {
+    "0",
+    "false",
+    "no",
+}
 if build_cython:
     try:
         from Cython.Build import cythonize
-        from Cython.Distutils import build_ext
-    except ImportError:
-        sys.exit("Cython not installed")
-    CMDCLASS = {"build_ext": build_ext}
-
-# check if SAP NWRFC SDK configured
-SAPNWRFC_HOME = os.environ.get("SAPNWRFC_HOME")
-if not SAPNWRFC_HOME:
-    sys.exit(
-        "Environment variable SAPNWRFC_HOME not set.\n"
-        "This variable shall point to the root directory of the SAP NWRFC Library."
+    except ImportError as exc:  # pragma: no cover - isolated build env supplies it
+        raise SystemExit(
+            "Cython >= 3.1 is required to build PyRFC from source. "
+            "Install the build requirements or set PYRFC_BUILD_CYTHON=no "
+            "to use a pre-generated .cpp file."
+        ) from exc
+elif not CPP.exists():  # pragma: no cover - configuration error
+    raise SystemExit(
+        f"PYRFC_BUILD_CYTHON=no was requested, but {CPP.relative_to(ROOT)} "
+        "does not exist."
     )
 
 
-# Build options for supported wheels
+class BuildExt(build_ext):
+    """Fail early, before invoking a compiler, when the SDK is unavailable."""
+
+    def build_extensions(self):
+        sdk_home = os.environ.get("SAPNWRFC_HOME")
+        if not sdk_home:
+            raise RuntimeError(
+                "Environment variable SAPNWRFC_HOME is not set. Set it to the "
+                "root directory of SAP NetWeaver RFC SDK 7.50 (current patch "
+                "level: PL20). The SDK requires an SAP S-user download and "
+                "cannot be redistributed with PyRFC."
+            )
+        header = Path(sdk_home) / "include" / "sapnwrfc.h"
+        if not header.is_file():
+            raise RuntimeError(
+                f"SAP NW RFC SDK header not found: {header}. "
+                "Check SAPNWRFC_HOME; it must point to the directory containing "
+                "include/sapnwrfc.h and lib/."
+            )
+        super().build_extensions()
+
+
+sdk_home = os.environ.get("SAPNWRFC_HOME")
+include_dirs = [str(Path(sdk_home) / "include")] if sdk_home else []
+library_dirs = [str(Path(sdk_home) / "lib")] if sdk_home else []
+
 if sys.platform.startswith("linux"):
-    LIBS = ["sapnwrfc", "sapucum"]
-    MACROS = [
+    libraries = ["sapnwrfc", "sapucum"]
+    macros = [
         ("NDEBUG", None),
         ("_LARGEFILE_SOURCE", None),
         ("_CONSOLE", None),
@@ -47,43 +80,28 @@ if sys.platform.startswith("linux"):
         ("SAPwithTHREADS", None),
         ("SAPonLIN", None),
     ]
-    COMPILE_ARGS = [
+    compile_args = [
         "-Wall",
         "-O2",
         "-fexceptions",
         "-funsigned-char",
         "-fno-strict-aliasing",
-        "-Wall",
-        "-Wno-uninitialized",
         "-Wno-deprecated-declarations",
         "-Wno-unused-function",
-        "-Wcast-align",
         "-fPIC",
         "-pthread",
-        "-minline-all-stringops",
-        f"-I{SAPNWRFC_HOME}/include",
     ]
-    LINK_ARGS = [f"-L{SAPNWRFC_HOME}/lib"]
-elif sys.platform.startswith("win"):
-    # https://docs.microsoft.com/en-us/cpp/build/reference/compiler-options-listed-alphabetically
-
-    # Python sources
-    PYTHONSOURCE = os.getenv(
-        "PYTHONSOURCE", inspect.getfile(inspect).split("/inspect.py")[0]
-    )
-    if not PYTHONSOURCE:
-        sys.exit("Environment variable PYTHONSOURCE not set.")
-
-    LIBS = ["sapnwrfc", "libsapucum"]
-
-    MACROS = [
+    link_args = []
+    runtime_library_dirs = library_dirs
+elif sys.platform == "win32":
+    libraries = ["sapnwrfc", "libsapucum"]
+    macros = [
         ("SAPonNT", None),
         ("_CRT_NON_CONFORMING_SWPRINTFS", None),
         ("_CRT_SECURE_NO_DEPRECATES", None),
         ("_CRT_NONSTDC_NO_DEPRECATE", None),
-        ("_AFXDLL", None),
         ("WIN32", None),
-        ("_WIN32_WINNT", "0x0502"),
+        ("_WIN32_WINNT", "0x0601"),
         ("WIN64", None),
         ("_AMD64_", None),
         ("NDEBUG", None),
@@ -91,49 +109,15 @@ elif sys.platform.startswith("win"):
         ("UNICODE", None),
         ("_UNICODE", None),
         ("SAPwithTHREADS", None),
-        ("_ATL_ALLOW_CHAR_UNSIGNED", None),
         ("_LARGEFILE_SOURCE", None),
         ("_CONSOLE", None),
         ("SAP_PLATFORM_MAKENAME", "ntintel"),
     ]
-
-    COMPILE_ARGS = [
-        f"-I{SAPNWRFC_HOME}\\include",
-        f"-I{PYTHONSOURCE}\\Include",
-        f"-I{PYTHONSOURCE}\\Include\\PC",
-        "/EHs",
-        "/GL",
-        "/Gy",
-        "/J",
-        "/MD",
-        "/nologo",
-        "/O2",
-        "/Oy-",
-        "/we4552",
-        "/we4700",
-        "/we4789",
-        "/W3",
-        "/Z7",
-    ]
-
-    LINK_ARGS = [
-        f"-LIBPATH:{SAPNWRFC_HOME}\\lib",
-        f"-LIBPATH:{PYTHONSOURCE}\\PCbuild",
-        "/NXCOMPAT",
-        "/STACK:0x2000000",
-        "/SWAPRUN:NET",
-        "/DEBUG",
-        "/OPT:REF",
-        "/DEBUGTYPE:CV,FIXUP",
-        "/MACHINE:amd64",
-        "/nologo",
-        "/LTCG",
-    ]
-elif sys.platform.startswith("darwin"):
-    MACOS_VERSION_MIN = "11"
-
-    LIBS = ["sapnwrfc", "sapucum"]
-    MACROS = [
+    compile_args = ["/EHs", "/MD", "/nologo", "/O2", "/W3"]
+    link_args = ["/NXCOMPAT", "/MACHINE:amd64", "/nologo"]
+    runtime_library_dirs = []
+elif sys.platform == "darwin":
+    macros = [
         ("NDEBUG", None),
         ("_LARGEFILE_SOURCE", None),
         ("_CONSOLE", None),
@@ -143,54 +127,53 @@ elif sys.platform.startswith("darwin"):
         ("SAPwithTHREADS", None),
         ("SAPonDARW", None),
     ]
-    COMPILE_ARGS = [
+    compile_args = [
         "-Wall",
         "-O2",
         "-fexceptions",
         "-funsigned-char",
         "-fno-strict-aliasing",
-        "-Wno-uninitialized",
-        "-Wcast-align",
-        "-fPIC",
-        "-pthread",
-        "-minline-all-stringops",
-        "-isystem",
-        "-std=c++11",
-        f"-mmacosx-version-min={MACOS_VERSION_MIN}",
-        f"-I{SAPNWRFC_HOME}/include",
-        "-Wno-cast-align",
         "-Wno-deprecated-declarations",
         "-Wno-unused-function",
-        "-Wno-nullability-completeness",
-        "-Wno-expansion-to-defined",
-        "-Wno-unreachable-code",
-        "-Wno-unreachable-code-fallthrough",
+        "-fPIC",
+        "-pthread",
+        "-std=c++11",
+        "-mmacosx-version-min=11.0",
     ]
-    LINK_ARGS = [
-        f"-L{SAPNWRFC_HOME}/lib",
-        "-stdlib=libc++",
-        f"-mmacosx-version-min={MACOS_VERSION_MIN}",
-        f"-Wl,-rpath,{SAPNWRFC_HOME}/lib",
-    ]
-else:
-    sys.exit(f"Platform not supported: {sys.platform}.")
+    link_args = ["-stdlib=libc++", "-mmacosx-version-min=11.0"]
+    runtime_library_dirs = library_dirs
+else:  # pragma: no cover - setup metadata still works on unsupported platforms
+    libraries = []
+    macros = []
+    compile_args = []
+    link_args = []
+    runtime_library_dirs = []
 
-
-PYRFC_EXT = Extension(
+source = PYX if build_cython else CPP
+extension = Extension(
     language="c++",
     name=f"{PACKAGE_NAME}.{MODULE_NAME}",
-    sources=[f"src/{PACKAGE_NAME}/{MODULE_NAME}.pyx"],
-    define_macros=MACROS,
-    extra_compile_args=COMPILE_ARGS,
-    extra_link_args=LINK_ARGS,
-    libraries=LIBS,
+    sources=[str(source)],
+    define_macros=macros,
+    extra_compile_args=compile_args,
+    extra_link_args=link_args,
+    include_dirs=include_dirs,
+    library_dirs=library_dirs,
+    runtime_library_dirs=runtime_library_dirs,
+    libraries=libraries,
 )
 
-PYRFC_EXT.cython_directives = {"language_level": "3", "embedsignature": True}  # type: ignore
+ext_modules = [extension]
+if build_cython:
+    ext_modules = cythonize(
+        ext_modules,
+        build_dir=str(ROOT / "build" / "cython"),
+        compiler_directives={
+            "language_level": "3",
+            "embedsignature": True,
+        },
+        annotate=False,
+        quiet=True,
+    )
 
-setup(
-    name=PACKAGE_NAME,
-    cmdclass=CMDCLASS,
-    ext_modules=cythonize(PYRFC_EXT, annotate=True) if build_cython else [PYRFC_EXT],
-    test_suite="tests",
-)
+setup(cmdclass={"build_ext": BuildExt}, ext_modules=ext_modules)
