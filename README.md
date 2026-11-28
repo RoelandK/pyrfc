@@ -1,284 +1,352 @@
-## Modernized fork
+# PyRFC
 
-This fork updates the archived SAP PyRFC binding for:
+Python bindings for the SAP NetWeaver RFC SDK.
 
-- Python **3.10–3.14** and Cython **3.1+**;
-- **SAP NetWeaver RFC SDK 7.50 Patch Level 20**;
-- modern PEP 517/621 packaging and a no-SDK unit-test suite.
+This repository is a maintained fork of SAP's archived
+[PyRFC](https://github.com/SAP-archive/PyRFC). It keeps the same public API and
+updates the build for current Python versions and SAP NW RFC SDK 7.50 Patch
+Level 20.
 
-The `feature/pl20-api` branch additionally uses PL20 bulk table APIs, exposes
-bgRFC queue/session context, adds extended throughput counters and provides
-`configure_transport()`. See [`doc/pl20.rst`](doc/pl20.rst) and
-[`examples/pl20_bulk_tables.py`](examples/pl20_bulk_tables.py).
+## Status
 
-The **45 no-SDK unit tests pass**, the PL20 public API/struct audit reports
-**zero ABI-breaking differences**, and the generated C++ compiles in
-syntax-only mode against PL20 stub headers. Live SDK/ABAP integration tests
-still require a licensed SDK installation and a reachable SAP system; they have
-not been represented as passing here.
+| Component      | Supported version        |
+| -------------- | ------------------------ |
+| Python         | 3.10 to 3.14             |
+| Cython         | 3.1 or newer             |
+| SAP NW RFC SDK | 7.50 Patch Level 20      |
+| License        | Apache-2.0 for this fork |
 
-See [`REPORT.md`](REPORT.md) and [`PL20_AUDIT.md`](PL20_AUDIT.md) for the exact
-verification scope.
-
-## Upstream deprecation notice
-
-SAP's original public repository is no longer maintained. See
-[this issue](https://github.com/SAP/PyRFC/issues/372) for details.
-
-![](https://img.shields.io/badge/STATUS-NOT%20CURRENTLY%20MAINTAINED-red.svg?longCache=true&style=flat)
-
----
-
-<h1>PyRFC</h1>
-
-Asynchronous, non-blocking [SAP NetWeaver RFC SDK](https://support.sap.com/en/product/connectors/nwrfcsdk.html) bindings for Python.
-
-[![PyPI - Wheel](https://img.shields.io/pypi/wheel/pyrfc)](https://pypi.org/project/pyrfc/)
-[![PyPI - Version](https://img.shields.io/pypi/v/pyrfc)](https://pypi.org/project/pyrfc/)
-[![PyPI - Python Version](https://img.shields.io/pypi/pyversions/pyrfc)](https://pypi.org/project/pyrfc/)
-[![Ruff](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/charliermarsh/ruff/main/assets/badge/v2.json)](https://github.com/astral-sh/ruff)
-[![PyPI - Downloads](https://img.shields.io/pypi/dm/pyrfc)](https://pypistats.org/packages/pyrfc)
-[![REUSE status](https://api.reuse.software/badge/github.com/SAP/PyRFC)](https://api.reuse.software/info/github.com/SAP/PyRFC)
-[![CII Best Practices](https://bestpractices.coreinfrastructure.org/projects/4349/badge)](https://bestpractices.coreinfrastructure.org/projects/4349)
-
-- [Features](#features)
-- [Supported platforms](#supported-platforms)
-- [Requirements](#requirements)
-  - [SAP NW RFC SDK 7.50 Patch Level 20](#sap-nw-rfc-sdk-750-patch-level-20)
-  - [Linux](#linux)
-  - [Windows](#windows)
-  - [macOS](#macos)
-  - [Docker](#docker)
-- [Download and installation](#download-and-installation)
-- [Getting started](#getting-started)
-  - [Call ABAP Function Module from Python](#call-abap-function-module-from-python)
-  - [Call Python function from ABAP](#call-python-function-from-abap)
-- [SPJ articles](#spj-articles)
-- [How to obtain support](#how-to-obtain-support)
-- [Contributing](#contributing)
-- [Code of Conduct](#code-of-conduct)
+The SAP NW RFC SDK is separate proprietary software. It is not included in this
+repository or in the PyRFC wheel.
 
 ## Features
 
-- Client and Server bindings
-- Automatic conversion between Python and ABAP datatypes
-- Stateless and stateful connections (multiple function calls in the same ABAP session / same context)
-- Sequential and parallel calls, using one or more clients
-- Throughput monitoring
+- Call remote enabled ABAP function modules from Python.
+- Expose Python functions to ABAP through an RFC server.
+- Convert ABAP structures, tables, dates, times, decimals and binary values to
+  Python types.
+- Stateful and stateless client connections.
+- Sequential calls and parallel calls through separate clients.
+- tRFC, qRFC and bgRFC units.
+- SNC and WebSocket RFC through the underlying SAP SDK.
+- Throughput monitoring.
+- PL20 bulk table handling.
+- PL20 server context with session IDs, transaction IDs and bgRFC queue names.
+- Extended server and network timing counters.
 
-## Supported platforms
+## PL20 additions in this fork
 
-- All [platforms supported by SAP NWRFC SDK](https://launchpad.support.sap.com/#/notes/2573790) are supported by build from source installation ([build instructions](http://sap.github.io/PyRFC/build.html))
+Bulk table handling is enabled by default. Input tables use
+`RfcReserveCapacity`, `RfcAppendNewRows` and `RfcGetStructureByIndex`. Output
+tables use `RfcGetStructureByIndex` instead of moving and deleting the current
+row.
 
-- In addition, pre-built wheels are provided for Windows, Darwin and Ubuntu Linux, attached to PyRFC GitHub [release](https://github.com/SAP/PyRFC/releases/latest)
-
-- Docker containers: [SAP fundamental-tools/docker](https://github.com/SAP/fundamental-tools/tree/main/docker)
-
-- Linux wheels supported by build from source installation only
-
-- Pre-built [portable Linux wheels](https://www.python.org/dev/peps/pep-0513/)
-  - are not supported, neither issues related to portable Linux wheels
-
-  - **must not** be distributed with embedded SAP NWRFC SDK binaries, only private use permitted
-
-- [Ansible Module for use of SAP PyRFC](https://docs.ansible.com/ansible/latest/collections/community/sap_libs/sap_pyrfc_module.html)
-
-- Microsoft IIS, see [#359](https://github.com/SAP/PyRFC/issues/359)
-
-## Requirements
-
-### SAP NW RFC SDK 7.50 Patch Level 20
-
-This branch targets the current PL20 SDK. The public API reference is available
-on the [SAP NW RFC SDK page](https://support.sap.com/en/product/connectors/nwrfcsdk.html).
-
-- The SDK binaries remain licence-gated and are not redistributed with PyRFC.
-- The latest version can be downloaded from the SAP Software Download Center of the SAP Support Portal, as described at https://support.sap.com/nwrfcsdk.
-- If you lack the required authorization, follow [SAP Note 1037575](https://launchpad.support.sap.com/#/notes/1037575).
-
-### Linux
-
-PyRFC is using source distribution (sdist) installation on Linux systems and [Cython](https://cython.readthedocs.io/en/latest/index.html) is required on Linux system to build the PyRFC package from source. See [Installing Cython](https://cython.readthedocs.io/en/latest/src/quickstart/install.html#installing-cython)
-
-### Windows
-
-- [Visual C++ Redistributable Package for Visual Studio 2013](https://www.microsoft.com/en-US/download/details.aspx?id=40784) is required for run-time, see [SAP Note 2573790 - Installation, Support and Availability of the SAP NetWeaver RFC Library 7.50](https://launchpad.support.sap.com/#/notes/2573790)
-
-- Build toolchain for Python requires [Microsoft C++ Build Tools](https://aka.ms/buildtools), the latest version recommended
-
-- Due to a [change introduced with Python 3.8 for Windows](https://docs.python.org/3.8/whatsnew/3.8.html#bpo-36085-whatsnew), PATH directories are no longer searched for DLL. The SAP NWRFC SDK lib path is no longer required on PATH, for Python >= 3.8.
-
-### macOS
-
-- Remote paths must be set in SAP NWRFC SDK for macOS: [documentation](http://sap.github.io/PyRFC/install.html#macos)
-
-- When the PyRFC is started for the first time, the popups may come-up for each NWRFC SDK library, to confirm the usage. If SAP NW RFC SDK is installed in admin folder, the app shall be first time started with admin privileges, eg. `sudo -E`
-
-### Docker
-
-- Docker container examples for Linux, Intel and ARM based Darwin: [SAP/fundamental-tools/docker](https://github.com/SAP/fundamental-tools/tree/main/docker). SAP NWRFC SDK libraries are not included.
-
-## Download and installation
-
-```shell
-pip install pyrfc
-```
-
-On Windows and macOS platforms pre-built binary wheel is installed, without local compilation. On Linux platform the package is locally built from source distribution.
-
-Build from source distribution can be requested also on other platforms:
-
-```shell
-pip install --no-binary pyrfc pyrfc
-# or
-pip install https://files.pythonhosted.org/packages/.../pyrfc-3.1.0.tar.gz
-```
-
-Alternative build from source installation:
-
-```shell
-git clone https://github.com/SAP/PyRFC.git
-cd PyRFC
-# if you use tox
-tox -e py311 # for Python 3.11
-# or
-python -m pip install .
-# or
-python -m build --wheel --sdist --outdir dist
-# or
-PYRFC_BUILD_CYTHON=yes python -m build --wheel --sdist --outdir dist
-pip install --upgrade --no-index --find-links=dist pyrfc
-```
-
-Run `python` and type `from pyrfc import *`. If this finishes silently, without oputput, the installation was successful.
-
-Using virtual environments you can isolate Python/PyRFC projects, working without administrator privileges.
-
-See also the [pyrfc documentation](http://sap.github.io/PyRFC),
-complementing _SAP NWRFC SDK_[documentation](https://support.sap.com/nwrfcsdk), especially [SAP NWRFC SDK 7.50 Programming Guide](https://support.sap.com/content/dam/support/en_us/library/ssp/products/connectors/nwrfcsdk/NW_RFC_750_ProgrammingGuide.pdf).
-
-## Getting started
-
-**Note:** The package must be [installed](#download-and-installation) before use.
-
-### Call ABAP Function Module from Python
-
-In order to call remote enabled ABAP function module (ABAP RFM), first a connection must be opened.
+You can control it per connection or per call:
 
 ```python
-from pyrfc import Connection
-conn = Connection(ashost='10.0.0.1', sysnr='00', client='100', user='me', passwd='secret')
+conn = pyrfc.Connection(..., config={"table_bulk": True})
+
+result = conn.call(
+    "Z_BULK_UPSERT",
+    options={"table_bulk": True, "timeout": 120},
+    IT_ROWS=rows,
+)
 ```
 
-Connection parameters are documented in `sapnwrfc.ini` file, located in the _SAP NWRFC SDK_ `demo` folder. Check also section `4.1.2 Using sapnwrfc.ini` of [SAP NWRFC SDK 7.50 Programming Guide](https://support.sap.com/content/dam/support/en_us/library/ssp/products/connectors/nwrfcsdk/NW_RFC_750_ProgrammingGuide.pdf).
+Set `table_bulk` to `False` to use the older row by row path.
 
-Using an open connection, remote function modules (RFM) can be invoked. More info in [pyrfc documentation](http://sap.github.io/PyRFC/client.html#client-scenariol).
+Inbound server handlers receive these additional context fields:
 
 ```python
-# ABAP variables are mapped to Python variables
-result = conn.call('STFC_CONNECTION', REQUTEXT=u'Hello SAP!')
-print (result)
-{u'ECHOTEXT': u'Hello SAP!',
- u'RESPTEXT': u'SAP R/3 Rel. 702   Sysid: ABC   Date: 20121001   Time: 134524   Logon_Data: 100/ME/E'}
-
-# ABAP structures are mapped to Python dictionaries
-IMPORTSTRUCT = { "RFCFLOAT": 1.23456789, "RFCCHAR1": "A" }
-
-# ABAP tables are mapped to Python lists, of dictionaries representing ABAP tables' rows
-IMPORTTABLE = []
-
-result = conn.call("STFC_STRUCTURE", IMPORTSTRUCT=IMPORTSTRUCT, RFCTABLE=IMPORTTABLE)
-
-print result["ECHOSTRUCT"]
-{ "RFCFLOAT": 1.23456789, "RFCCHAR1": "A" ...}
-
-print result["RFCTABLE"]
-[{ "RFCFLOAT": 1.23456789, "RFCCHAR1": "A" ...}]
+def handler(request_context=None, **params):
+    context = request_context["server_context"]
+    print(context["session_id"])
+    print(context.get("tid"))
+    print(context.get("queue_names", []))
+    return {}
 ```
 
-Finally, the connection is closed automatically when the instance is deleted by the garbage collector. As this may take some time, we may either call the close() method explicitly or use the connection as a context manager:
+`Throughput.stats` keeps the original seven counters. Use
+`Throughput.stats_extended` to add `serverTime`, `networkReadingTime` and
+`networkWritingTime`.
 
-```python
-with Connection(user='me', ...) as conn:
-    conn.call(...)
-# connection automatically closed here
+`pyrfc.configure_transport(...)` configures process wide WebSocket,
+cipher suite, timeout, CPIC keepalive and socket trace settings.
+
+See [PL20_FEATURES.md](PL20_FEATURES.md) and [doc/pl20.rst](doc/pl20.rst) for
+details.
+
+## Installation
+
+### 1. Install the SAP NW RFC SDK
+
+Download the official SDK from the
+[SAP NW RFC SDK page](https://support.sap.com/en/product/connectors/nwrfcsdk.html).
+
+- SAP Note 2573790 covers download and installation.
+- SAP Note 1037575 covers missing download authorization.
+- An SAP S-user with software download authorization is required.
+
+The SDK directory must contain `include/sapnwrfc.h` and the Windows import
+libraries `sapnwrfc.lib` and `libsapucum.lib` under `lib`.
+
+### 2. Install PyRFC
+
+The original `pyrfc` releases on PyPI were yanked when SAP archived the project.
+Use the wheel attached to this repository's release:
+
+```powershell
+python -m pip install pyrfc-3.4.0-cp313-cp313-win_amd64.whl
 ```
 
-Alternatively, connection parameters can be provided as a dictionary:
+Release page:
+
+https://github.com/RoelandK/pyrfc/releases/tag/v3.4.0
+
+The current wheel is for CPython 3.13 on Windows x64. Other Python versions can
+be built from source.
+
+### 3. Configure the SDK path
+
+Set `SAPNWRFC_HOME` to the SDK root before importing PyRFC:
+
+```powershell
+$env:SAPNWRFC_HOME = "C:\path\to\nwrfcsdk"
+```
+
+The directory should look like this:
+
+```text
+nwrfcsdk/
+  include/
+    sapnwrfc.h
+    sapucrfc.h
+  lib/
+    sapnwrfc.lib
+    libsapucum.lib
+    sapnwrfc.dll
+    libsapucum.dll
+```
+
+The wheel does not contain SAP's DLLs. The SDK must also be installed on any
+machine where the wheel is used.
+
+## Quick start
 
 ```python
-def get_connection(conn_params):
-    """Get connection"""
-    print 'Connecting ...', conn_params['ashost']
-    return Connection(**conn_param)
+import pyrfc
 
-from pyrfc import Connection
+with pyrfc.Connection(
+    ashost="sap.example.com",
+    sysnr="00",
+    client="001",
+    user="RFCUSER",
+    passwd="secret",
+    lang="EN",
+) as conn:
+    result = conn.call("STFC_CONNECTION", REQUTEXT="Hello SAP")
+    print(result["ECHOTEXT"])
+```
 
-abap_system = {
-    'user'      : 'me',
-    'passwd'    : 'secret',
-    'ashost'    : '10.0.0.1',
-    'saprouter' : '/H/111.22.33.44/S/3299/W/e5ngxs/H/555.66.777.888/H/',
-    'sysnr'     : '00',
-    'client'    : '100',
-    'trace'     : '3', #optional, in case you want to trace
-    'lang'      : 'EN'
+ABAP structures map to dictionaries. ABAP tables map to lists of dictionaries.
+
+```python
+result = conn.call(
+    "STFC_STRUCTURE",
+    IMPORTSTRUCT={"RFCFLOAT": 1.25, "RFCCHAR1": "A"},
+    RFCTABLE=[{"RFCINT4": 1}, {"RFCINT4": 2}],
+)
+print(result["ECHOSTRUCT"])
+print(result["RFCTABLE"])
+```
+
+Connection parameters can also be supplied through a dictionary:
+
+```python
+params = {
+    "ashost": "sap.example.com",
+    "sysnr": "00",
+    "client": "001",
+    "user": "RFCUSER",
+    "passwd": "secret",
+    "lang": "EN",
 }
-
-conn = get_connection(**abap_system)
-Connecting ... 10.0.0.1
-
-conn.alive
-True
+conn = pyrfc.Connection(**params)
 ```
 
-See also pyrfc documentation for [Client Scenario](http://sap.github.io/PyRFC/client.html)
-
-### Call Python function from ABAP
+## RFC server example
 
 ```python
-# create server for ABAP system ABC
-server = Server({"dest": "gateway"}, {"dest": "MME"}, {"port": 8081, "server_log": False})
+from pyrfc import Server
 
-# expose python function my_stfc_connection as ABAP function STFC_CONNECTION, to be called from ABAP system
-server.add_function("STFC_CONNECTION", my_stfc_connection)
 
-# start server
+def stfc_connection(request_context=None, REQUTEXT=""):
+    return {"ECHOTEXT": REQUTEXT}
+
+
+server = Server(
+    {"gwhost": "sap.example.com", "gwserv": "3300", "program_id": "PYRFC"},
+    {"ashost": "sap.example.com", "sysnr": "00", "client": "001",
+     "user": "RFCUSER", "passwd": "secret"},
+)
+server.add_function("STFC_CONNECTION", stfc_connection)
 server.start()
 
-# get server attributes
-print("Server attributes", server.get_server_attributes())
-
-# stop server
-input("Press Enter to stop servers...")
-
-server.stop()
-print("Server stoped")
+try:
+    input("Press Enter to stop the server")
+finally:
+    server.stop()
 ```
 
-See also pyrfc documentation for [Server Scenario](http://sap.github.io/PyRFC/server.html) and server example [source code](https://github.com/SAP/PyRFC/blob/main/examples/server).
+The ABAP gateway must have a matching registered program destination.
 
-## SPJ articles
+## Examples
 
-Highly recommended reading about RFC communication and SAP NW RFC Library, published in the SAP Professional Journal (SPJ)
+| File                                | Topic                                            |
+| ----------------------------------- | ------------------------------------------------ |
+| `examples/clientStfcStructure.py`   | Basic client call with structures and tables     |
+| `examples/serverStfcConnection.py`  | Basic Python RFC server                          |
+| `examples/pl20_bulk_tables.py`      | Bulk table writes, reads and throughput counters |
+| `examples/pl20_bulk_paging.py`      | Paged table reads and bulk versus legacy timing  |
+| `examples/pl20_bulk_server.py`      | Inbound bulk table server and request context    |
+| `examples/pl20_bgrfc_units.py`      | tRFC, qRFC and bgRFC units                       |
+| `examples/pl20_server_transport.py` | Transport configuration and WebSocket setup      |
 
-- [Part I RFC Client Programming](https://wiki.scn.sap.com/wiki/x/zz27Gg)
+See [examples/README.md](examples/README.md) for environment variables and run
+instructions.
 
-- [Part II RFC Server Programming](https://wiki.scn.sap.com/wiki/x/9z27Gg)
+## Configuration
 
-- [Part III Advanced Topics](https://wiki.scn.sap.com/wiki/x/FD67Gg)
+Client connection options include:
 
-## How to obtain support
+- `rstrip`
+- `dtime`
+- `return_import_params`
+- `check_date`
+- `check_time`
+- `timeout`
+- `table_bulk`
 
-If you encounter an issue or have a feature request, you can create a [ticket](https://github.com/SAP/PyRFC/issues).
+Per call options include `not_requested`, `timeout` and `table_bulk`.
 
-Check out the [SAP Community](https://community.sap.com/) (search for "pyrfc") and stackoverflow (use the tag [pyrfc](https://stackoverflow.com/questions/tagged/pyrfc)), to discuss code-related problems and questions.
+```python
+conn = pyrfc.Connection(
+    ...,
+    config={"dtime": True, "table_bulk": True, "timeout": 60},
+)
 
-## Contributing
+result = conn.call(
+    "BAPI_USER_GET_DETAIL",
+    options={"table_bulk": False},
+    USERNAME="DEMO",
+)
+```
 
-We appreciate contributions from the community to **PyRFC**!
-See [CONTRIBUTING.md](CONTRIBUTING.md) for more details on our philosophy around extending this module.
+## Build from source
 
-## Code of Conduct
+Install Python 3.10 or newer, a C++ compiler and the SAP NW RFC SDK.
 
-See [Code of Conduct](./CODE_OF_CONDUCT.md)
+```powershell
+$env:SAPNWRFC_HOME = "C:\path\to\nwrfcsdk"
+$env:PYRFC_BUILD_CYTHON = "yes"
+python -m pip install .
+```
+
+Build a wheel:
+
+```powershell
+python -m pip install build
+python -m build --wheel
+```
+
+Build an sdist without the SDK:
+
+```powershell
+python -m build --sdist
+```
+
+The SDK is only required for the extension build. Metadata and sdist creation
+work without it.
+
+## Tests
+
+Run the tests that do not need the SDK or an ABAP system:
+
+```powershell
+$env:PYTHONPATH = "src"
+python -m pytest tests/unit
+```
+
+Run live tests after installing the SDK and configuring `tests/pyrfc.cfg`:
+
+```powershell
+$env:SAPNWRFC_HOME = "C:\path\to\nwrfcsdk"
+$env:PYRFC_RUN_INTEGRATION = "1"
+python -m pytest tests/integration
+```
+
+Current verification for this fork:
+
+- 45 no SDK unit tests pass.
+- CI runs on Python 3.10 to 3.14.
+- The PL20 API audit covers 129 SDK functions with no ABI breaking differences.
+- Generated C++ compiles against PL20 stub headers.
+- The Windows CPython 3.13 wheel builds and imports against SDK PL20.
+- Live ABAP tests require a real SAP system and are not part of the no SDK test
+  run.
+
+## Reporting bugs
+
+Use GitHub Issues:
+
+https://github.com/RoelandK/pyrfc/issues
+
+A useful report contains:
+
+1. A short summary of the problem.
+2. Python version and operating system.
+3. PyRFC version and SDK version.
+4. The ABAP function module and its interface, if the problem is a call.
+5. A minimal script that reproduces the problem.
+6. Expected and actual results.
+7. A sanitized RFC trace or compiler output when relevant.
+
+Get version information with:
+
+```python
+import sys
+import pyrfc
+
+print(sys.version)
+print(pyrfc.__version__)
+print(pyrfc.get_nwrfclib_version())
+```
+
+Do not post passwords, S-user credentials, SAP tickets, customer data or full
+production traces. Redact hostnames and user names when needed.
+
+For a possible security issue, use GitHub's private vulnerability reporting if
+it is enabled for this repository. Otherwise contact the maintainer privately
+instead of opening a public issue.
+
+## Support and contributions
+
+Issues and pull requests are welcome:
+
+- Issues: https://github.com/RoelandK/pyrfc/issues
+- Pull requests: https://github.com/RoelandK/pyrfc/pulls
+
+For bug reports, follow the checklist above. For code changes, keep the change
+focused and add tests where possible.
+
+## License
+
+This fork is licensed under Apache-2.0. See [LICENSE](LICENSE).
+
+The SAP NetWeaver RFC SDK is licensed separately by SAP and is not covered by
+this repository's license.
+
+## Credits
+
+The original PyRFC project was developed by SAP and contributors. This fork
+keeps the upstream history and authors intact.
