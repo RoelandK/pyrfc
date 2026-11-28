@@ -6,7 +6,12 @@ This fork updates the archived SAP PyRFC binding for:
 - **SAP NetWeaver RFC SDK 7.50 Patch Level 20**;
 - modern PEP 517/621 packaging and a no-SDK unit-test suite.
 
-The **44 no-SDK unit tests pass**, the PL20 public API/struct audit reports
+The `feature/pl20-api` branch additionally uses PL20 bulk table APIs, exposes
+bgRFC queue/session context, adds extended throughput counters and provides
+`configure_transport()`. See [`doc/pl20.rst`](doc/pl20.rst) and
+[`examples/pl20_bulk_tables.py`](examples/pl20_bulk_tables.py).
+
+The **45 no-SDK unit tests pass**, the PL20 public API/struct audit reports
 **zero ABI-breaking differences**, and the generated C++ compiles in
 syntax-only mode against PL20 stub headers. Live SDK/ABAP integration tests
 still require a licensed SDK installation and a reachable SAP system; they have
@@ -39,7 +44,7 @@ Asynchronous, non-blocking [SAP NetWeaver RFC SDK](https://support.sap.com/en/pr
 - [Features](#features)
 - [Supported platforms](#supported-platforms)
 - [Requirements](#requirements)
-  - [SAP NW RFC SDK 7.50 Patch Level 12](#sap-nw-rfc-sdk-750-patch-level-12)
+  - [SAP NW RFC SDK 7.50 Patch Level 20](#sap-nw-rfc-sdk-750-patch-level-20)
   - [Linux](#linux)
   - [Windows](#windows)
   - [macOS](#macos)
@@ -82,12 +87,14 @@ Asynchronous, non-blocking [SAP NetWeaver RFC SDK](https://support.sap.com/en/pr
 
 ## Requirements
 
-### SAP NW RFC SDK 7.50 Patch Level 12
+### SAP NW RFC SDK 7.50 Patch Level 20
 
-- see [SAP Note 3337381: SAP NetWeaver RFC SDK 7.50 -- Patch Level 12](https://me.sap.com/notes/3337381) for a list of bug fixes and enhancements made with this patch release.
-- **NOTE: This patch level is no longer supported by SAP! The latest patch level might not work with this project!**
-- The latest version can be downloaded from SAP Software Download Center of the SAP Support Portal, like described at https://support.sap.com/nwrfcsdk.
-- If you are lacking the required authorization for downloading software from the SAP Service Marketplace, please follow the instructions of [SAP Note 1037575](https://launchpad.support.sap.com/#/notes/1037575) for requesting this authorization.
+This branch targets the current PL20 SDK. The public API reference is available
+on the [SAP NW RFC SDK page](https://support.sap.com/en/product/connectors/nwrfcsdk.html).
+
+- The SDK binaries remain licence-gated and are not redistributed with PyRFC.
+- The latest version can be downloaded from the SAP Software Download Center of the SAP Support Portal, as described at https://support.sap.com/nwrfcsdk.
+- If you lack the required authorization, follow [SAP Note 1037575](https://launchpad.support.sap.com/#/notes/1037575).
 
 ### Linux
 

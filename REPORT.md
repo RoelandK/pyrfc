@@ -97,7 +97,7 @@ Environment: Windows, CPython 3.13.3, Cython 3.3.2, setuptools 84.2.1.
 
 | Check                                          | Result                                                 |
 | ---------------------------------------------- | ------------------------------------------------------ |
-| `pytest tests/unit`                            | **44 passed**                                          |
+| `pytest tests/unit`                            | **45 passed**                                          |
 | Pure-Python coverage                           | **96%** (extension code not instrumented)              |
 | `ruff check` / `ruff format --check`           | passed                                                 |
 | `cython-lint --max-line-length=180`            | passed                                                 |

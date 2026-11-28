@@ -38,6 +38,7 @@ _MASK_RETURN_IMPORT_PARAMS = 0x02
 _MASK_RSTRIP = 0x04
 _MASK_CHECK_DATE = 0x08
 _MASK_CHECK_TIME = 0x10
+_MASK_TABLE_BULK = 0x20
 
 
 _LOCALE_RADIX = localeconv()["decimal_point"]
@@ -251,6 +252,61 @@ def set_locale_radix(value=None):
         value = localeconv()['decimal_point']
     _LOCALE_RADIX = value
     return _LOCALE_RADIX
+
+
+def configure_transport(**options):
+    """Configure process-wide PL20 transport and security settings.
+
+    Supported options are ``websocket_ping_interval``,
+    ``websocket_pong_timeout``, ``client_cipher_suites``,
+    ``server_cipher_suites``, ``global_logon_timeout``,
+    ``message_server_response_timeout``, ``cpic_keepalive``,
+    ``cpic_pong_timeout`` and ``socket_trace_level``. Integer values are
+    seconds unless the underlying SDK documentation says otherwise.
+    """
+    allowed = {
+        'websocket_ping_interval', 'websocket_pong_timeout',
+        'client_cipher_suites', 'server_cipher_suites',
+        'global_logon_timeout', 'message_server_response_timeout',
+        'cpic_keepalive', 'cpic_pong_timeout', 'socket_trace_level'
+    }
+    unknown = sorted(set(options) - allowed)
+    if unknown:
+        raise RFCError(f"Unknown transport option(s): {', '.join(unknown)}")
+    cdef RFC_ERROR_INFO errorInfo
+    cdef RFC_RC rc
+    cdef SAP_UC *cValue
+    for name, value in options.items():
+        if name in ('client_cipher_suites', 'server_cipher_suites'):
+            if type(value) is not str:
+                raise TypeError(f"{name} must be a string")
+            cValue = fillString(value)
+            try:
+                if name == 'client_cipher_suites':
+                    rc = RfcSetClientCipherSuites(cValue, &errorInfo)
+                else:
+                    rc = RfcSetServerCipherSuites(cValue, &errorInfo)
+            finally:
+                free(cValue)
+        else:
+            if type(value) is not int or value < 0 or value > 0xFFFFFFFF:
+                raise ValueError(f"{name} must be an unsigned 32-bit integer")
+            if name == 'websocket_ping_interval':
+                rc = RfcSetWebsocketPingInterval(value, &errorInfo)
+            elif name == 'websocket_pong_timeout':
+                rc = RfcSetWebsocketPongTimeout(value, &errorInfo)
+            elif name == 'global_logon_timeout':
+                rc = RfcSetGlobalLogonTimeout(value, &errorInfo)
+            elif name == 'message_server_response_timeout':
+                rc = RfcSetMessageServerResponseTimeout(value, &errorInfo)
+            elif name == 'cpic_keepalive':
+                rc = RfcSetCpicKeepalive(value, &errorInfo)
+            elif name == 'cpic_pong_timeout':
+                rc = RfcSetCpicPongTimeout(value, &errorInfo)
+            else:
+                rc = RfcSetSocketTraceLevel(value, &errorInfo)
+        if rc != RFC_OK:
+            raise wrapError(&errorInfo)
 
 
 cdef _cancel_connection(client_connection):
@@ -632,6 +688,8 @@ cdef class Connection:
             self.bconfig |= _MASK_CHECK_DATE
         if self.__config['check_time']:
             self.bconfig |= _MASK_CHECK_TIME
+        if self.__config['table_bulk']:
+            self.bconfig |= _MASK_TABLE_BULK
         self._connection = ConnectionParameters(**params)
         self._handle = NULL
         self.active_transaction = False
@@ -877,6 +935,11 @@ cdef class Connection:
               that parameter will be sent to the backend. If it's an output, the backend will be informed not to return
               data for that parameter.
 
+            - ``table_bulk`` Use PL20 bulk table APIs (``RfcReserveCapacity``,
+              ``RfcAppendNewRows`` and ``RfcGetStructureByIndex``). Defaults to
+              the connection's ``table_bulk`` setting. Set to ``False`` to use
+              the legacy row-by-row path.
+
             - ``timeout`` Cancel RFC connection if ongoing RFC call not completed within ``timeout`` seconds.
               Timeout can be also set as client connection configuration option, in which case is valid for all RFC calls.
 
@@ -911,7 +974,14 @@ cdef class Connection:
         if not funcCont:
             self._error(&errorInfo)
         cdef int isActive = 0
+        cdef unsigned call_config
         options = options or {}
+        call_config = self.bconfig
+        if 'table_bulk' in options:
+            if options['table_bulk']:
+                call_config |= _MASK_TABLE_BULK
+            else:
+                call_config &= ~_MASK_TABLE_BULK
         cancel_timer = None
         try:  # now we have a function module
             if 'not_requested' in options:
@@ -930,7 +1000,7 @@ cdef class Connection:
                 cancel_timer = Timer(timeout, cancel_connection, (self,))
                 cancel_timer.start()
             for name, value in params.iteritems():
-                functionContainerSet(funcDesc, funcCont, name, value, self.bconfig)
+                functionContainerSet(funcDesc, funcCont, name, value, call_config)
             # save old handle for troubleshooting
             with nogil:
                 rc = RfcInvoke(self._handle, funcCont, &errorInfo)
@@ -959,9 +1029,9 @@ cdef class Connection:
                         errorInfo.message = fillString(f"Connection was canceled: {closed_handle}. New handle: {self.handle}")
                 self._error(&errorInfo)
             if self.bconfig & _MASK_RETURN_IMPORT_PARAMS:
-                return functionContainerGet(funcDesc, funcCont, <RFC_DIRECTION> 0, self.bconfig)
+                return functionContainerGet(funcDesc, funcCont, <RFC_DIRECTION> 0, call_config)
             else:
-                return functionContainerGet(funcDesc, funcCont, RFC_IMPORT, self.bconfig)
+                return functionContainerGet(funcDesc, funcCont, RFC_IMPORT, call_config)
         finally:
             if cancel_timer is not None:
                 cancel_timer.cancel()
@@ -1553,6 +1623,7 @@ cdef RFC_RC metadataLookup(
 cdef get_server_context(RFC_CONNECTION_HANDLE rfcHandle, RFC_ERROR_INFO* serverErrorInfo) with gil:
     cdef RFC_SERVER_CONTEXT context
     cdef RFC_RC rc
+    cdef unsigned i
     origin = "get_server_context"
     try:
         rc = RfcGetServerContext(rfcHandle, &context, serverErrorInfo)
@@ -1561,12 +1632,20 @@ cdef get_server_context(RFC_CONNECTION_HANDLE rfcHandle, RFC_ERROR_INFO* serverE
             return None
         server_context = {
             "call_type": UnitCallType(context.type),
-            "is_stateful": context.isStateful != 0
+            "is_stateful": context.isStateful != 0,
+            "session_id": wrapString(context.sessionID).rstrip('\0')
         }
+        if context.type in (RFC_TRANSACTIONAL, RFC_QUEUED):
+            server_context["tid"] = wrapString(context.tid).rstrip('\0')
         if context.type != RFC_SYNCHRONOUS and context.unitIdentifier != NULL:
             server_context["unit_identifier"] = wrapUnitIdentifier(context.unitIdentifier[0])
         if context.type == RFC_BACKGROUND_UNIT and context.unitAttributes != NULL:
             server_context ["unit_attributes"] = wrapUnitAttributes(context.unitAttributes)
+        if context.type == RFC_BACKGROUND_UNIT and context.queueNamesCount > 0 and context.queueNames != NULL:
+            server_context["queue_names"] = [
+                wrapString(context.queueNames[i]).rstrip('\0')
+                for i in range(context.queueNamesCount)
+            ]
         return server_context
     except Exception as ex:
         _server_log(origin, "error", ex)
@@ -1831,6 +1910,7 @@ cdef class Server:
             'dtime': config['dtime'],
             'check_date': config['check_date'],
             'check_time': config['check_time'],
+            'table_bulk': config['table_bulk'],
         }
         self.debug = config['debug']
         server_context["server_log"] = config["server_log"]
@@ -1849,6 +1929,8 @@ cdef class Server:
             self.bconfig |= _MASK_CHECK_DATE
         if self.__config['check_time']:
             self.bconfig |= _MASK_CHECK_TIME
+        if self.__config['table_bulk']:
+            self.bconfig |= _MASK_TABLE_BULK
 
         self._server_handle_params = ConnectionParameters(**server_params)
         self._client_connection = Connection(**client_params)
@@ -2591,6 +2673,36 @@ cdef class Throughput:
 
         return _stats
 
+    @property
+    def stats_extended(self):
+        """Get throughput statistics including PL20 server/network counters.
+
+        The original seven keys remain available through :attr:`stats` for
+        compatibility. This additive view adds ``serverTime``,
+        ``networkReadingTime`` and ``networkWritingTime`` in milliseconds.
+        """
+        cdef RFC_ERROR_INFO errorInfo
+        cdef RFC_RC rc
+        cdef SAP_ULLONG serverTime
+        cdef SAP_ULLONG networkReadingTime
+        cdef SAP_ULLONG networkWritingTime
+        if self._throughput_handle == NULL:
+            raise RFCError('No connections assigned')
+        _stats = self.stats
+        rc = RfcGetServerTime(self._throughput_handle, &serverTime, &errorInfo)
+        if rc != RFC_OK:
+            raise wrapError(&errorInfo)
+        _stats['serverTime'] = serverTime
+        rc = RfcGetNetworkReadingTime(self._throughput_handle, &networkReadingTime, &errorInfo)
+        if rc != RFC_OK:
+            raise wrapError(&errorInfo)
+        _stats['networkReadingTime'] = networkReadingTime
+        rc = RfcGetNetworkWritingTime(self._throughput_handle, &networkWritingTime, &errorInfo)
+        if rc != RFC_OK:
+            raise wrapError(&errorInfo)
+        _stats['networkWritingTime'] = networkWritingTime
+        return _stats
+
 
 ################################################################################
 # FILL FUNCTIONS                                                               #
@@ -2618,22 +2730,42 @@ cdef fillStructureField(RFC_TYPE_DESC_HANDLE typeDesc, RFC_STRUCTURE_HANDLE cont
         raise wrapError(&errorInfo)
     fillVariable(fieldDesc.type, container, fieldDesc.name, value, fieldDesc.typeDescHandle, config)
 
+cdef fillTableRow(RFC_TYPE_DESC_HANDLE typeDesc, RFC_STRUCTURE_HANDLE lineHandle, line, unsigned config):
+    if type(line) is dict:
+        for name, value in line.iteritems():
+            fillStructureField(typeDesc, lineHandle, name, value, config)
+    else:
+        fillStructureField(typeDesc, lineHandle, '', line, config)
+
+
 cdef fillTable(RFC_TYPE_DESC_HANDLE typeDesc, RFC_TABLE_HANDLE container, lines, unsigned config):
     cdef RFC_ERROR_INFO errorInfo
+    cdef RFC_RC rc
     cdef RFC_STRUCTURE_HANDLE lineHandle
     cdef unsigned int rowCount = int(len(lines))
     cdef unsigned int i = 0
-    while i < rowCount:
-        lineHandle = RfcAppendNewRow(container, &errorInfo)
-        if not lineHandle:
+    if rowCount == 0:
+        return
+    if config & _MASK_TABLE_BULK:
+        rc = RfcReserveCapacity(container, rowCount, &errorInfo)
+        if rc != RFC_OK:
             raise wrapError(&errorInfo)
-        line = lines[i]
-        if type(line) is dict:
-            for name, value in line.iteritems():
-                fillStructureField(typeDesc, lineHandle, name, value, config)
-        else:
-            fillStructureField(typeDesc, lineHandle, '', line, config)
-        i += 1
+        rc = RfcAppendNewRows(container, rowCount, &errorInfo)
+        if rc != RFC_OK:
+            raise wrapError(&errorInfo)
+        while i < rowCount:
+            rc = RfcGetStructureByIndex(container, i, &lineHandle, &errorInfo)
+            if rc != RFC_OK or lineHandle == NULL:
+                raise wrapError(&errorInfo)
+            fillTableRow(typeDesc, lineHandle, lines[i], config)
+            i += 1
+    else:
+        while i < rowCount:
+            lineHandle = RfcAppendNewRow(container, &errorInfo)
+            if not lineHandle:
+                raise wrapError(&errorInfo)
+            fillTableRow(typeDesc, lineHandle, lines[i], config)
+            i += 1
 
 cdef fillVariable(RFCTYPE typ, RFC_FUNCTION_HANDLE container, SAP_UC* cName, value, RFC_TYPE_DESC_HANDLE typeDesc, unsigned config):
     cdef RFC_RC rc
@@ -3056,19 +3188,32 @@ cdef wrapStructure(RFC_TYPE_DESC_HANDLE typeDesc, RFC_STRUCTURE_HANDLE container
 
 cdef wrapTable(RFC_TYPE_DESC_HANDLE typeDesc, RFC_TABLE_HANDLE container, unsigned config):
     cdef RFC_ERROR_INFO errorInfo
+    cdef RFC_RC rc
+    cdef RFC_STRUCTURE_HANDLE rowHandle
     cdef unsigned rowCount
-    # # For debugging in tables (cf. class TableCursor)
-    # tc = TableCursor()
-    # tc.typeDesc = typeDesc
-    # tc.container = container
-    # return tc
-    RfcGetRowCount(container, &rowCount, &errorInfo)
+    cdef unsigned i
+    rc = RfcGetRowCount(container, &rowCount, &errorInfo)
+    if rc != RFC_OK:
+        raise wrapError(&errorInfo)
     table = [None] * rowCount
-    while rowCount > 0:
-        rowCount -= 1
-        RfcMoveTo(container, rowCount, &errorInfo)
-        table[rowCount] = wrapStructure(typeDesc, container, config)
-        RfcDeleteCurrentRow(container, &errorInfo)
+    if config & _MASK_TABLE_BULK:
+        # By-index access leaves the table intact. The caller destroys the
+        # function container after wrapping, so row deletion is unnecessary.
+        for i in range(rowCount):
+            rc = RfcGetStructureByIndex(container, i, &rowHandle, &errorInfo)
+            if rc != RFC_OK or rowHandle == NULL:
+                raise wrapError(&errorInfo)
+            table[i] = wrapStructure(typeDesc, rowHandle, config)
+    else:
+        while rowCount > 0:
+            rowCount -= 1
+            rc = RfcMoveTo(container, rowCount, &errorInfo)
+            if rc != RFC_OK:
+                raise wrapError(&errorInfo)
+            table[rowCount] = wrapStructure(typeDesc, container, config)
+            rc = RfcDeleteCurrentRow(container, &errorInfo)
+            if rc != RFC_OK:
+                raise wrapError(&errorInfo)
     return table
 
 cdef wrapVariable(

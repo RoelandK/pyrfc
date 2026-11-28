@@ -35,3 +35,24 @@ def test_pl20_struct_and_handle_declarations_are_present():
     assert "EXTERNAL_AUTHENTICATION_FAILURE" in pxd
     assert "CRYPTOLIB_FAILURE" in pxd
     assert "LOCKING_FAILURE" in pxd
+
+
+def test_pl20_bulk_diagnostics_and_transport_declarations_are_present():
+    pxd = (ROOT / "src" / "pyrfc" / "csapnwrfc.pxd").read_text(encoding="utf-8")
+    pyx = (ROOT / "src" / "pyrfc" / "_cyrfc.pyx").read_text(encoding="utf-8")
+    for symbol in (
+        "RfcAppendNewRows",
+        "RfcReserveCapacity",
+        "RfcGetStructureByIndex",
+        "RfcCloneTable",
+        "RfcGetServerTime",
+        "RfcGetNetworkReadingTime",
+        "RfcGetNetworkWritingTime",
+        "RfcSetWebsocketPingInterval",
+        "RfcSetClientCipherSuites",
+    ):
+        assert symbol in pxd
+    assert "_MASK_TABLE_BULK" in pyx
+    assert "stats_extended" in pyx
+    assert "queue_names" in pyx
+    assert "configure_transport" in pyx

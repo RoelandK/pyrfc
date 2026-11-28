@@ -4,6 +4,7 @@ include pyproject.toml
 include setup.py
 include tox.ini
 include PL20_AUDIT.md
+include PL20_FEATURES.md
 
 recursive-include src/pyrfc *.py *.pyx *.pxd *.cpp py.typed *.pyi
 recursive-include stub *.h
