@@ -92,25 +92,13 @@ Configure RFC destination using ``SM59`` transaction
 
 ``basXML`` serializer shall be configured for RFC server destination in SM59 transaction
 
-.. image:: _static/images/server/sm59-serializer.png
-   :scale: 50%
-
 Configure bgRFC queues using ``SBGRFCCONF`` transaction
 
 Scheduler app server and destination
 
-.. image:: _static/images/server/SBGRFCCONF-Scheduler-App-Server.png
-   :scale: 50%
-
 Scheduler destination
 
-.. image:: _static/images/server/SBGRFCCONF-Scheduler-Destination.png
-   :scale: 50%
-
 Configure inbound destination prefixes for bgRFC queues' names. Other queue names are processed as standard RFC queues.
-
-.. image:: _static/images/server/SBGRFCCONF-Define-Inbound-Destination.png
-   :scale: 50%
 
 bgRFC Client
 ------------
@@ -129,12 +117,6 @@ To test sending bgRFC queue to ABAP system, you can try the example
 Check bgRFC queue status using ``SBGRFCMON - bgRFC Monitor`` transaction
 
 Deleting the unit lock will release the unit for immediate execution
-
-.. image:: _static/images/server/SBGRFCMON1-Client-MME.png
-   :scale: 50%
-
-.. image:: _static/images/server/SBGRFCMON2-Client-MME.png
-   :scale: 50%
 
 
 bgRFC Server
@@ -167,18 +149,15 @@ To test, first start the Python server
 Then run ABAP test report `z_nwrfc_server_bgrfc.abap <https://github.com/SAP/PyRFC/blob/master/examples/server/z_nwrfc_server_bgrfc.abap>`_
 to create outbound bgRFC queue in ABAP system
 
-.. image:: _static/images/server/z_nwrfc_server_bgrfc.png
-    :align: center
-
 After pressing the ``Execute`` button, the server log in Python system shell continues with
 
 .. code-block:: sh
 
    bgRFC:onCheck handle 5175859712 tid FA163E82B1991EDDB3AC6EB2628DE0F1 status created
    [2023-03-28 12:24:27.128859 UTC] metadataLookup 'Function 'STFC_WRITE_TO_TCPIC' handle 5166353136.'
-   [2023-03-28 12:24:27.130577 UTC] genericHandler 'User 'BOSKOVIC' from system 'ALX', client '000', host 'vmw6265.wdf.sap.corp' invokes 'STFC_WRITE_TO_TCPIC''
-   [2023-03-28 12:24:27.130621 UTC] authorization check for 'STFC_WRITE_TO_TCPIC' '{'call_type': <UnitCallType.background_unit: 3>, 'is_stateful': False, 'unit_identifier': {'queued': True, 'id': 'FA163E82B1991EDDB3AC6EB2628DE0F1'}, 'unit_attributes': {'kernel_trace': False, 'sat_trace': False, 'unit_history': False, 'lock': True, 'no_commit_check': False, 'user': 'BOSKOVIC', 'client': '000', 't_code': 'SE38', 'program': 'Z_NWRFC_SERVER_BGRFC', 'hostname': 'ldai1alx_ALX_18', 'sending_date': '20230328', 'sending_time': '122427'}}'
-   server function: stfc_write_to_tcpic tid: FA163E82B1991EDDB3AC6EB2628DE0F1 call: 0 {'call_type': <UnitCallType.background_unit: 3>, 'is_stateful': False, 'unit_identifier': {'queued': True, 'id': 'FA163E82B1991EDDB3AC6EB2628DE0F1'}, 'unit_attributes': {'kernel_trace': False, 'sat_trace': False, 'unit_history': False, 'lock': True, 'no_commit_check': False, 'user': 'BOSKOVIC', 'client': '000', 't_code': 'SE38', 'program': 'Z_NWRFC_SERVER_BGRFC', 'hostname': 'ldai1alx_ALX_18', 'sending_date': '20230328', 'sending_time': '122427'}}
+   [2023-03-28 12:24:27.130577 UTC] genericHandler 'User 'RFCUSER' from system 'ALX', client '000', host 'sap.example.com' invokes 'STFC_WRITE_TO_TCPIC''
+   [2023-03-28 12:24:27.130621 UTC] authorization check for 'STFC_WRITE_TO_TCPIC' '{'call_type': <UnitCallType.background_unit: 3>, 'is_stateful': False, 'unit_identifier': {'queued': True, 'id': 'FA163E82B1991EDDB3AC6EB2628DE0F1'}, 'unit_attributes': {'kernel_trace': False, 'sat_trace': False, 'unit_history': False, 'lock': True, 'no_commit_check': False, 'user': 'RFCUSER', 'client': '000', 't_code': 'SE38', 'program': 'Z_NWRFC_SERVER_BGRFC', 'hostname': 'appserver.example.com', 'sending_date': '20230328', 'sending_time': '122427'}}'
+   server function: stfc_write_to_tcpic tid: FA163E82B1991EDDB3AC6EB2628DE0F1 call: 0 {'call_type': <UnitCallType.background_unit: 3>, 'is_stateful': False, 'unit_identifier': {'queued': True, 'id': 'FA163E82B1991EDDB3AC6EB2628DE0F1'}, 'unit_attributes': {'kernel_trace': False, 'sat_trace': False, 'unit_history': False, 'lock': True, 'no_commit_check': False, 'user': 'RFCUSER', 'client': '000', 't_code': 'SE38', 'program': 'Z_NWRFC_SERVER_BGRFC', 'hostname': 'appserver.example.com', 'sending_date': '20230328', 'sending_time': '122427'}}
    TCPICDAT: [{'LINE': 'BASIS_BGRFC_OUTIN   00001               12345678901234567890123456789012'}]
    bgRFC:onCommit handle 5175859712 unit {'queued': True, 'id': 'FA163E82B1991EDDB3AC6EB2628DE0F1'}
    bgRFC:onConfirm handle 5175859712 unit {'queued': True, 'id': 'FA163E82B1991EDDB3AC6EB2628DE0F1'}

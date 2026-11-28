@@ -2,15 +2,9 @@
 #
 # SPDX-License-Identifier: Apache-2.0
 
-import datetime
+import datetime as dt
+import os
 import platform
-from configparser import ConfigParser
-
-from pyrfc import set_ini_file_directory
-
-COPA = ConfigParser()
-with open("tests/pyrfc.cfg", "r") as fc:
-    COPA.read_file(fc)
 
 # Numeric types
 #
@@ -57,11 +51,11 @@ RFC_MATH = {
 
 
 def ABAP_to_python_date(abap_date):
-    return datetime.datetime.strptime(abap_date, "%Y%m%d").date()
+    return dt.datetime.strptime(abap_date, "%Y%m%d").date()
 
 
 def ABAP_to_python_time(abap_time):
-    return datetime.datetime.strptime(abap_time, "%H%M%S").time()
+    return dt.datetime.strptime(abap_time, "%H%M%S").time()
 
 
 def python_to_ABAP_date(py_date):
@@ -72,10 +66,19 @@ def python_to_ABAP_time(py_time):
     return f"{py_time.hour:02d}{py_time.minute:02d}{py_time.second:02d}"
 
 
-set_ini_file_directory("tests")
-
-CONNECTION_PARAMS = dict(COPA["coevi51"])
-CONNECTION_DEST = dict(COPA["coevi51dest"])
+CONNECTION_PARAMS = {
+    "ashost": os.environ.get("SAP_ASHOST", "sap.example.com"),
+    "sysnr": os.environ.get("SAP_SYSNR", "00"),
+    "client": os.environ.get("SAP_CLIENT", "001"),
+    "user": os.environ.get("SAP_USER", "RFCUSER"),
+    "passwd": os.environ.get("SAP_PASSWD", ""),
+    "lang": os.environ.get("SAP_LANG", "EN"),
+}
+CONNECTION_DEST = (
+    {"dest": os.environ["SAP_DEST"]}
+    if os.environ.get("SAP_DEST")
+    else dict(CONNECTION_PARAMS)
+)
 UNICODETEST = "ทดสอบสร้างลูกค้าจากภายนอกครั้งที่" * 7
 UNICODE1 = "四周远处都"
 BYTEARRAY_TEST = bytearray.fromhex("01414243444549500051fdfeff")

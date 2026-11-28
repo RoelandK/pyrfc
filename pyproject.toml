@@ -7,7 +7,7 @@ name = "pyrfc"
 version = "3.4.0"
 readme = "README.md"
 license = "Apache-2.0"
-license-files = ["LICENSES/Apache-2.0.txt"]
+license-files = ["LICENSES/Apache-2.0.txt", "NOTICE"]
 description = "Python bindings for SAP NetWeaver RFC SDK"
 authors = [{ name = "SAP SE" }]
 maintainers = [{ name = "PyRFC maintainers" }]
