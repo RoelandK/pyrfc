@@ -19,6 +19,7 @@ def test_client_defaults_are_stable_and_complete():
         "check_date": True,
         "check_time": True,
         "timeout": None,
+        "table_bulk": True,
     }
 
 
@@ -30,6 +31,7 @@ def test_client_custom_values_are_not_coerced():
         "check_date": False,
         "check_time": False,
         "timeout": 0,
+        "table_bulk": False,
     }
     normalized = normalize_client_config(config)
     assert normalized == config
@@ -60,6 +62,7 @@ def test_server_defaults_include_callbacks_and_port():
     assert config["port"] == 8080
     assert config["check_date"] is True
     assert config["check_time"] is True
+    assert config["table_bulk"] is True
     assert SERVER_CONFIG_DEFAULTS["port"] == 8080
 
 

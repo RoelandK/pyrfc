@@ -1,0 +1,91 @@
+PL20 features
+=============
+
+This branch targets **SAP NetWeaver RFC SDK 7.50 Patch Level 20** and exposes
+several additive PL20 capabilities while preserving the existing PyRFC API.
+
+Bulk tables
+-----------
+
+Bulk table handling is enabled by default through the ``table_bulk`` connection
+and server option. It can also be selected per call::
+
+    result = conn.call(
+        "Z_BULK_UPSERT",
+        options={"table_bulk": True, "timeout": 120},
+        IT_ROWS=rows,
+    )
+
+For input tables PyRFC uses ``RfcReserveCapacity`` and ``RfcAppendNewRows``, then
+fills the new rows through ``RfcGetStructureByIndex``. For output tables it uses
+``RfcGetStructureByIndex`` rather than moving and deleting the current row.
+
+To use the legacy row-by-row implementation for comparison or troubleshooting::
+
+    result = conn.call("Z_BULK_UPSERT", options={"table_bulk": False}, IT_ROWS=rows)
+
+or::
+
+    conn = Connection(..., config={"table_bulk": False})
+
+See ``examples/pl20_bulk_tables.py`` for complete read/write examples.
+
+Server context
+--------------
+
+Inbound server handlers receive additional PL20 context fields:
+
+* ``session_id``;
+* ``tid`` for tRFC/qRFC calls;
+* ``queue_names`` for bgRFC units.
+
+Example::
+
+    def handler(request_context=None, **params):
+        context = request_context["server_context"]
+        print(context["session_id"])
+        print(context.get("queue_names", []))
+        return {}
+
+Extended throughput statistics
+------------------------------
+
+The original seven ``Throughput.stats`` keys are unchanged. Use
+``Throughput.stats_extended`` to add:
+
+* ``serverTime``;
+* ``networkReadingTime``;
+* ``networkWritingTime``.
+
+All values remain in milliseconds, matching the existing counters.
+
+Transport configuration
+-----------------------
+
+``configure_transport`` exposes PL20 process-wide transport and security
+settings::
+
+    from pyrfc import configure_transport
+
+    configure_transport(
+        websocket_ping_interval=30,
+        websocket_pong_timeout=30,
+        global_logon_timeout=60,
+        message_server_response_timeout=30,
+        cpic_keepalive=30,
+        cpic_pong_timeout=10,
+        socket_trace_level=0,
+        client_cipher_suites="TLS_AES_256_GCM_SHA384",
+    )
+
+These settings are global to the SDK instance in the process. Configure them
+before opening connections where possible.
+
+Verification scope
+------------------
+
+The declarations are audited against SAP's public PL20 Doxygen header, the
+Cython output is compiled in syntax-only mode against generated PL20 stub
+headers, and the no-SDK unit suite covers option defaults and source-level API
+presence. Live SDK/ABAP tests are still required to validate runtime behaviour
+and performance.

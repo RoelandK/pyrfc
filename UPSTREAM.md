@@ -22,14 +22,14 @@ new package home rather than a normal upstream merge.
    - Fix `sncName`/`ssoTicket` tuple assignment.
 
 4. **test: separate no-SDK unit tests from live integration tests**
-   - 44 unit tests, opt-in integration suite, typed public surface.
+   - 45 unit tests, opt-in integration suite, typed public surface.
    - CI quality matrix, PL20 audit and manual SDK build workflow.
 
 ## Evidence to attach
 
 - `PL20_AUDIT.md`: 112 SDK functions checked, zero ABI-breaking differences.
 - Generated C++ compiles in syntax-only mode against PL20 stub headers.
-- 44 unit tests pass on Windows / CPython 3.13.3.
+- 45 unit tests pass on Windows / CPython 3.13.3.
 - sdist builds without the SDK; wheel build fails with the intended SDK error.
 
 ## Before a public release

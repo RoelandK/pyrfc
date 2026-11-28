@@ -15,6 +15,7 @@ CLIENT_CONFIG_DEFAULTS = {
     "check_date": True,
     "check_time": True,
     "timeout": None,
+    "table_bulk": True,
 }
 
 SERVER_CONFIG_DEFAULTS = {
@@ -27,6 +28,7 @@ SERVER_CONFIG_DEFAULTS = {
     "authorization_check": None,
     "authentication_check": None,
     "port": 8080,
+    "table_bulk": True,
 }
 
 
