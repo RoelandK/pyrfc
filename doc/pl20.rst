@@ -28,7 +28,9 @@ or::
 
     conn = Connection(..., config={"table_bulk": False})
 
-See ``examples/pl20_bulk_tables.py`` for complete read/write examples.
+See ``examples/pl20_bulk_tables.py`` for complete read/write examples,
+``examples/pl20_bulk_paging.py`` for paged reads and bulk-vs-legacy timing, and
+``examples/pl20_bulk_server.py`` for an inbound bulk-table server.
 
 Server context
 --------------
@@ -79,7 +81,8 @@ settings::
     )
 
 These settings are global to the SDK instance in the process. Configure them
-before opening connections where possible.
+before opening connections where possible. See
+``examples/pl20_server_transport.py`` and ``examples/pl20_bgrfc_units.py``.
 
 Verification scope
 ------------------
